@@ -16,6 +16,34 @@ Mantener una interfaz coherente en color, forma, espaciado y jerarquia visual en
 - Color marca: `#0e5fd8`.
 - Estado error: texto `#b42318`, fondo `#fff1ef`, borde `#f6c7bf`.
 
+## Graficos
+
+Paleta categorica para tortas y series por categoria (medios de pago,
+categorias de vehiculo):
+
+1. `#1557bf` azul
+2. `#13a78a` verde
+3. `#e99a22` ambar
+4. `#d95d6c` rojo
+5. `#6b71c9` violeta
+6. `#688a9c` azul grisaceo
+7. `#a47db1` lila
+
+- Es categorica y no una escala del color de marca: cada porcion es una cosa
+  distinta, no un valor mayor o menor de lo mismo. Con una sola tonalidad hay
+  que ir a la leyenda para saber cual es cual.
+- Los colores se asignan por posicion y ciclan si hay mas porciones que
+  colores.
+- Un grafico de barras de una sola serie usa el color de marca `#0e5fd8`, no
+  esta paleta.
+- La porcion "sin dato" / "sin detalle" va en gris neutro, fuera de la paleta
+  y siempre al final: se lee como ausencia de dato y no como una categoria
+  mas.
+
+Implementaciones, que deben mantenerse en sincronia:
+`front-web/src/features/owner/sections/estadisticas/chartPalette.ts` y
+`front-desktop/src/features/reports/StatisticsPanel.tsx`.
+
 ## Forma y dimensiones
 
 - Card principal auth: ancho maximo `460px` (o equivalente en mobile), radius `20px`, padding `24px`.
