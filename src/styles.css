@@ -6410,14 +6410,6 @@ h2 {
   color: var(--color-text);
 }
 
-/* El medio que no se puede dividir (hoy, el QR): por qué su casillero no
-   acepta nada. Va al lado del nombre, no debajo, para no mover la grilla. */
-.exit-split-blocked {
-  font-size: 12px;
-  color: var(--color-muted);
-  white-space: nowrap;
-}
-
 /* Compact money input for split rows */
 .exit-money-input--compact {
   width: 180px;

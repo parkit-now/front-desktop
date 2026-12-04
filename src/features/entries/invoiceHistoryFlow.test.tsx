@@ -631,12 +631,10 @@ describe('historial reactivo al facturar desde cualquier panel', () => {
         .click();
     });
 
-    // La fila sigue a la vista, con el motivo, pero no acepta un importe.
-    const qrInput = modal.querySelector<HTMLInputElement>(
-      'input[aria-label="Monto en Mercado Pago QR"]',
-    )!;
-    expect(qrInput.disabled).toBe(true);
-    expect(modal.textContent).toContain('Cobra el total');
+    // El QR no figura entre los medios a repartir.
+    expect(
+      modal.querySelector('input[aria-label="Monto en Mercado Pago QR"]'),
+    ).toBeNull();
 
     for (const [name, value] of [
       ['Efectivo', '3000'],

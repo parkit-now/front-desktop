@@ -1326,49 +1326,33 @@ export function ExitModal({
 
             {splitEnabled ? (
               <div className="exit-split">
-                {pms.map((pm) => {
-                  // El QR se muestra, pero no se puede cargar. Sacarlo de la
-                  // lista dejaría al operario buscando un medio que estaba
-                  // hace un segundo; con el motivo al lado, entiende.
-                  const noSePuedeDividir = isMercadoPagoMethod(pm);
-                  return (
-                    <div key={pm.id} className="exit-split-row">
-                      <span className="exit-split-name">{pm.name}</span>
-                      {noSePuedeDividir ? (
-                        <span className="exit-split-blocked">
-                          Cobra el total
-                        </span>
-                      ) : null}
-                      <div className="exit-money-input exit-money-input--compact">
-                        <span className="exit-money-prefix" aria-hidden="true">
-                          $
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="0,00"
-                          className="exit-money-control"
-                          aria-label={`Monto en ${pm.name}`}
-                          disabled={noSePuedeDividir}
-                          title={
-                            noSePuedeDividir
-                              ? QR_BLOCK_MESSAGES['split-payment']
-                              : undefined
-                          }
-                          value={
-                            noSePuedeDividir ? '' : (splitAmounts[pm.id] ?? '')
-                          }
-                          onChange={(e) =>
-                            setSplitAmounts((prev) => ({
-                              ...prev,
-                              [pm.id]: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
+                {/* `splittablePms` y no `pms`: el QR no aparece acá. Cobra
+                    el total de la estadía y Mercado Pago crea una sola orden
+                    por auto, así que una fila suya sólo podría confundir. */}
+                {splittablePms.map((pm) => (
+                  <div key={pm.id} className="exit-split-row">
+                    <span className="exit-split-name">{pm.name}</span>
+                    <div className="exit-money-input exit-money-input--compact">
+                      <span className="exit-money-prefix" aria-hidden="true">
+                        $
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        className="exit-money-control"
+                        aria-label={`Monto en ${pm.name}`}
+                        value={splitAmounts[pm.id] ?? ''}
+                        onChange={(e) =>
+                          setSplitAmounts((prev) => ({
+                            ...prev,
+                            [pm.id]: e.target.value,
+                          }))
+                        }
+                      />
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
 
                 <div
                   className="exit-split-summary"
