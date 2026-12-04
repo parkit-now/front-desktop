@@ -30,7 +30,11 @@ import {
   dedupePaymentMethods,
   needsPaymentPlaceholder,
 } from './paymentOptions';
-import { calcSuggestedAmount, generateUuidV7 } from './entryUtils';
+import {
+  calcSuggestedAmount,
+  generateUuidV7,
+  isMercadoPagoMethod,
+} from './entryUtils';
 import { calcAmountDue } from './pricing';
 import { prepaidOf } from './reservationUtils';
 import { InvoiceSection } from './InvoiceSection';
@@ -987,11 +991,22 @@ export function EntryEditDialog({
                     {needsPaymentPlaceholder(line.paymentMethodId, pms) ? (
                       <option value="">{line.paymentMethodName}</option>
                     ) : null}
-                    {pms.map((pm) => (
-                      <option value={pm.id} key={pm.id}>
-                        {pm.name}
-                      </option>
-                    ))}
+                    {pms
+                      // El QR no se puede elegir a mano: su cobro lo confirma
+                      // Mercado Pago por webhook, y una línea puesta acá sería
+                      // plata que nunca entró. Se deja visible sólo si ESTA
+                      // línea ya era un cobro QR de verdad, para no romper la
+                      // edición de una estadía que sí se cobró así.
+                      .filter(
+                        (pm) =>
+                          !isMercadoPagoMethod(pm) ||
+                          pm.id === line.paymentMethodId,
+                      )
+                      .map((pm) => (
+                        <option value={pm.id} key={pm.id}>
+                          {pm.name}
+                        </option>
+                      ))}
                   </select>
                   <input
                     inputMode="decimal"

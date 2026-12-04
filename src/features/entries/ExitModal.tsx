@@ -272,7 +272,19 @@ export function ExitModal({
   const effectivePmId = selectedPmId || defaultPm?.id || '';
   const effectivePm = pms.find((pm) => pm.id === effectivePmId);
 
-  const splitTotal = pms.reduce((sum, pm) => {
+  /**
+   * Los medios que SÍ se pueden partir en un cobro dividido.
+   *
+   * El QR queda afuera: Mercado Pago crea UNA orden por estadía, así que no
+   * hay a qué atar su línea dentro de un split. Ver `qrChargeBlockReason`.
+   *
+   * Todo lo que calcula el cobro dividido tiene que salir de acá y no de
+   * `pms`, o un importe cargado en la fila del QR se cuela igual: en el total,
+   * en las opciones de factura y en las líneas que se envían.
+   */
+  const splittablePms = pms.filter((pm) => !isMercadoPagoMethod(pm));
+
+  const splitTotal = splittablePms.reduce((sum, pm) => {
     const v = parseFloat(splitAmounts[pm.id]?.replace(',', '.') || '0');
     return sum + (Number.isFinite(v) ? v : 0);
   }, 0);
@@ -330,7 +342,7 @@ export function ExitModal({
   const qrPaymentMethod = pms.find((pm) => isMercadoPagoMethod(pm));
 
   const splitInvoiceOptions = splitEnabled
-    ? pms
+    ? splittablePms
         .map((pm) => ({
           id: pm.id,
           name: pm.name,
@@ -540,7 +552,7 @@ export function ExitModal({
     let issuedOnCharge = false;
 
     if (splitEnabled) {
-      const lines = pms
+      const lines = splittablePms
         .map((pm) => {
           const v = parseFloat(splitAmounts[pm.id]?.replace(',', '.') || '0');
           return { pm, v: Number.isFinite(v) ? v : 0 };
@@ -1301,7 +1313,7 @@ export function ExitModal({
               ) : null}
             </div>
 
-            {pms.length > 1 && !closesWithoutCharge ? (
+            {splittablePms.length > 1 && !closesWithoutCharge ? (
               <label className="exit-split-toggle">
                 <input
                   type="checkbox"
@@ -1314,30 +1326,49 @@ export function ExitModal({
 
             {splitEnabled ? (
               <div className="exit-split">
-                {pms.map((pm) => (
-                  <div key={pm.id} className="exit-split-row">
-                    <span className="exit-split-name">{pm.name}</span>
-                    <div className="exit-money-input exit-money-input--compact">
-                      <span className="exit-money-prefix" aria-hidden="true">
-                        $
-                      </span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0,00"
-                        className="exit-money-control"
-                        aria-label={`Monto en ${pm.name}`}
-                        value={splitAmounts[pm.id] ?? ''}
-                        onChange={(e) =>
-                          setSplitAmounts((prev) => ({
-                            ...prev,
-                            [pm.id]: e.target.value,
-                          }))
-                        }
-                      />
+                {pms.map((pm) => {
+                  // El QR se muestra, pero no se puede cargar. Sacarlo de la
+                  // lista dejaría al operario buscando un medio que estaba
+                  // hace un segundo; con el motivo al lado, entiende.
+                  const noSePuedeDividir = isMercadoPagoMethod(pm);
+                  return (
+                    <div key={pm.id} className="exit-split-row">
+                      <span className="exit-split-name">{pm.name}</span>
+                      {noSePuedeDividir ? (
+                        <span className="exit-split-blocked">
+                          Cobra el total
+                        </span>
+                      ) : null}
+                      <div className="exit-money-input exit-money-input--compact">
+                        <span className="exit-money-prefix" aria-hidden="true">
+                          $
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0,00"
+                          className="exit-money-control"
+                          aria-label={`Monto en ${pm.name}`}
+                          disabled={noSePuedeDividir}
+                          title={
+                            noSePuedeDividir
+                              ? QR_BLOCK_MESSAGES['split-payment']
+                              : undefined
+                          }
+                          value={
+                            noSePuedeDividir ? '' : (splitAmounts[pm.id] ?? '')
+                          }
+                          onChange={(e) =>
+                            setSplitAmounts((prev) => ({
+                              ...prev,
+                              [pm.id]: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
 
                 <div
                   className="exit-split-summary"

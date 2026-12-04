@@ -526,8 +526,12 @@ describe('historial reactivo al facturar desde cualquier panel', () => {
   });
 
   it('en un cobro dividido envía sólo el pago elegido para la factura automática', async () => {
-    mock.tables.get('paymentMethods')!.get('method')!.name = 'Mercado Pago QR';
-    mock.tables.get('paymentMethods')!.get('method')!.type = 'mercadopago_qr';
+    // `method` queda como 'Transferencia' (`invoiceMode: 'auto'`). Antes este
+    // test lo convertía en `mercadopago_qr` y lo cargaba dentro del split, que
+    // es justo lo que ahora está prohibido: Mercado Pago crea UNA orden por
+    // estadía, así que esa línea quedaba registrada sin que nadie pagara.
+    // Lo que el test cuida —que a la factura vaya sólo el pago elegido— no
+    // depende de que el medio sea QR.
     mock.tables.get('paymentMethods')!.set('mp', {
       id: 'mp',
       tenantId: 'tenant',
@@ -556,7 +560,7 @@ describe('historial reactivo al facturar desde cualquier panel', () => {
         .click();
     });
     for (const [name, value] of [
-      ['Mercado Pago QR', '2500'],
+      ['Transferencia', '2500'],
       ['Mercado Pago', '1500'],
       ['Efectivo', '1000'],
     ]) {
@@ -575,11 +579,7 @@ describe('historial reactivo al facturar desde cualquier panel', () => {
     for (const name of ['Mercado Pago', 'Efectivo']) {
       act(() => {
         rows
-          .find(
-            (row) =>
-              row.textContent?.includes(name) &&
-              !row.textContent?.includes('QR'),
-          )!
+          .find((row) => row.textContent?.includes(name))!
           .querySelector<HTMLInputElement>('input')!
           .click();
       });
@@ -593,6 +593,73 @@ describe('historial reactivo al facturar desde cualquier panel', () => {
     expect(body.invoicePaymentIds).toEqual([
       body.payments?.find((line) => line.paymentMethodId === 'method')?.id,
     ]);
+  });
+
+  it('el QR no se puede cargar en un cobro dividido', async () => {
+    // El bug: el split dibujaba una fila por CADA medio, el QR incluido, y al
+    // confirmar la mandaba como línea de pago. Mercado Pago nunca veía esa
+    // orden —el panel del QR ni siquiera se renderiza con el cobro dividido—
+    // así que quedaba registrada plata que no entró, la caja descuadraba y la
+    // estadía ni se podía borrar (el backend la protege por tener un pago QR).
+    mock.tables.get('paymentMethods')!.get('method')!.name = 'Mercado Pago QR';
+    mock.tables.get('paymentMethods')!.get('method')!.type = 'mercadopago_qr';
+    mock.tables.get('paymentMethods')!.set('cash-method', {
+      id: 'cash-method',
+      tenantId: 'tenant',
+      name: 'Efectivo',
+      type: 'cash',
+      enabled: true,
+      invoiceMode: 'manual',
+    });
+    mock.tables.get('paymentMethods')!.set('transfer-method', {
+      id: 'transfer-method',
+      tenantId: 'tenant',
+      name: 'Cuenta corriente',
+      type: 'other',
+      enabled: true,
+      invoiceMode: 'none',
+    });
+    await render(true);
+    const modal = container.querySelector('.exit-modal')!;
+    await changeInput(
+      modal.querySelector<HTMLInputElement>('#exit-amount')!,
+      '5000',
+    );
+    act(() => {
+      modal
+        .querySelector<HTMLInputElement>('.exit-split-toggle input')!
+        .click();
+    });
+
+    // La fila sigue a la vista, con el motivo, pero no acepta un importe.
+    const qrInput = modal.querySelector<HTMLInputElement>(
+      'input[aria-label="Monto en Mercado Pago QR"]',
+    )!;
+    expect(qrInput.disabled).toBe(true);
+    expect(modal.textContent).toContain('Cobra el total');
+
+    for (const [name, value] of [
+      ['Efectivo', '3000'],
+      ['Cuenta corriente', '2000'],
+    ]) {
+      await changeInput(
+        modal.querySelector<HTMLInputElement>(
+          `input[aria-label="Monto en ${name}"]`,
+        )!,
+        value,
+      );
+    }
+    await click('Confirmar cobro', modal);
+
+    const body = (mock.close.mock.calls[0][0] as { body: CloseEntryDto }).body;
+    // Lo que de verdad importa: ninguna línea con el medio del QR.
+    expect(
+      body.payments?.some(
+        (line) => line.paymentMethodType === 'mercadopago_qr',
+      ),
+    ).toBe(false);
+    expect(body.payments).toHaveLength(2);
+    expect(body.amountPaid).toBe(5000);
   });
 
   it('un QR recuperado espera configuracion y CUIT antes de facturar automaticamente', async () => {
