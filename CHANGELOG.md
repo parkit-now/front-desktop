@@ -1,3 +1,18 @@
+# [1.29.0](https://github.com/parkit-now/front-desktop/compare/v1.28.1...v1.29.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cobro:** el error de caja ocupada ahora dice dónde cancelar ([7c99c81](https://github.com/parkit-now/front-desktop/commit/7c99c8118dab0e642f2a5274dce932357240aeea))
+* **cobro:** no permitir el QR dentro de un cobro dividido ([fec64cf](https://github.com/parkit-now/front-desktop/commit/fec64cf97de74c9aae4bdf5f275df311cda50d8f))
+* **cobro:** recuperar el QR que espera y no dejarlo colgado al cerrar ([85b6397](https://github.com/parkit-now/front-desktop/commit/85b6397c33a0afd3c204fc834c828217fd07f31f))
+* **cobro:** sacar el QR del listado al dividir, en vez de deshabilitarlo ([e30db3d](https://github.com/parkit-now/front-desktop/commit/e30db3dfb7a0ac61c5b505dde75045e1f58c3cb8))
+
+
+### Features
+
+* **egresos:** ver y cancelar el cobro con QR en curso desde Autos en base ([4d5fd97](https://github.com/parkit-now/front-desktop/commit/4d5fd972b4b790fcb9b8704b1024b2540a7ee87b))
+
 ## [1.28.1](https://github.com/parkit-now/front-desktop/compare/v1.28.0...v1.28.1) (2026-11-19)
 
 
