@@ -4877,6 +4877,34 @@ h2 {
   max-height: none;
 }
 
+/* El cobro con QR que está esperando, avisado arriba de la lista de autos.
+   Ámbar y no rojo: no es un error, es algo que el operario tiene que saber
+   que está pasando y puede liberar cuando quiera. */
+.open-qr-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid #f0c36b;
+  border-radius: var(--radius-control);
+  background: #fff8e8;
+  color: #7a5200;
+}
+
+.open-qr-notice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.open-qr-notice__text .muted {
+  color: #8a6400;
+}
+
 .active-vehicles-dialog__table {
   flex: 1;
   min-height: 0;

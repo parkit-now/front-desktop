@@ -169,5 +169,40 @@ describe('entryUtils', () => {
         qrChargeBlockReason({ isOnline: true, entrySyncSeq: 1 }),
       ).toBeNull();
     });
+
+    it('un cobro dividido no puede incluir el QR', () => {
+      // Mercado Pago crea UNA orden por estadía: no hay a qué atar la línea
+      // del QR dentro de un split. El modal ya lo asumía al renderizar, pero
+      // el selector lo ofrecía igual y terminaba registrando un cobro que
+      // Mercado Pago nunca vio.
+      expect(
+        qrChargeBlockReason({
+          isOnline: true,
+          entrySyncSeq: 42,
+          splitEnabled: true,
+        }),
+      ).toBe('split-payment');
+
+      // Sin dividir, el QR sigue disponible como siempre.
+      expect(
+        qrChargeBlockReason({
+          isOnline: true,
+          entrySyncSeq: 42,
+          splitEnabled: false,
+        }),
+      ).toBeNull();
+    });
+
+    it('sin conexión gana el offline, aunque además esté dividido', () => {
+      // Mismo criterio que con `entry-not-synced`: lo que hay que decirle al
+      // operario es que no hay red, que es lo que lo deja sin cobrar.
+      expect(
+        qrChargeBlockReason({
+          isOnline: false,
+          entrySyncSeq: 42,
+          splitEnabled: true,
+        }),
+      ).toBe('offline');
+    });
   });
 });

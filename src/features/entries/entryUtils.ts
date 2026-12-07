@@ -140,10 +140,13 @@ export function isMercadoPagoMethod(
 /**
  * Por qué NO se puede arrancar un cobro con QR ahora mismo. `null` = se puede.
  */
-export type QrChargeBlockReason = 'offline' | 'entry-not-synced';
+export type QrChargeBlockReason =
+  | 'offline'
+  | 'entry-not-synced'
+  | 'split-payment';
 
 /**
- * Las dos precondiciones del cobro con QR, en un solo lugar y sin React para
+ * Las precondiciones del cobro con QR, en un solo lugar y sin React para
  * poder testearlas.
  *
  * 1. EXIGE CONEXIÓN. No hay camino offline posible: el cobro vive en Mercado
@@ -164,15 +167,25 @@ export type QrChargeBlockReason = 'offline' | 'entry-not-synced';
  * —se creó en el mismo corte— y mostrarlo primero lo mandaría a resolver algo
  * que se arregla solo cuando vuelve la conexión.
  *
- * En los dos casos el efectivo sigue disponible. Ese es el punto: el auto sale
+ * 3. NO SE PUEDE PARTIR ENTRE VARIOS MEDIOS. El backend crea UN intento por
+ *    estadía, así que no hay a qué atar la línea del QR dentro de un cobro
+ *    dividido. El modal ya lo asumía —`isMpQr` exige un solo medio y
+ *    `handleConfirm` rechaza aplicar un intento acreditado si el cobro está
+ *    dividido—, pero eso vivía en el render y no en la elección, así que el
+ *    split igual ofrecía el QR y terminaba registrando un cobro que Mercado
+ *    Pago nunca vio.
+ *
+ * En los tres casos el efectivo sigue disponible. Ese es el punto: el auto sale
  * igual.
  */
 export function qrChargeBlockReason(input: {
   isOnline: boolean;
   entrySyncSeq: number;
+  splitEnabled?: boolean;
 }): QrChargeBlockReason | null {
   if (!input.isOnline) return 'offline';
   if (input.entrySyncSeq <= 0) return 'entry-not-synced';
+  if (input.splitEnabled) return 'split-payment';
   return null;
 }
 
@@ -182,6 +195,8 @@ export const QR_BLOCK_MESSAGES: Record<QrChargeBlockReason, string> = {
     'Cobrar con QR necesita conexión con el servidor. Cobrá en efectivo y el auto sale igual.',
   'entry-not-synced':
     'Este ingreso se registró sin conexión y todavía no se sincronizó, así que Mercado Pago no lo conoce. Sincronizá y volvé a intentar, o cobrá en efectivo.',
+  'split-payment':
+    'El QR cobra el total de la estadía y no se puede partir: Mercado Pago crea una sola orden por auto. Para dividir, usá los otros medios.',
 };
 
 export function computeChange(amountDue: number, received: number): number {

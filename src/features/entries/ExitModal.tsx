@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FolderOpen, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -191,7 +191,8 @@ export function ExitModal({
   >(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  useEscapeKey(onClose, !saving);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  const [cancelingOnClose, setCancelingOnClose] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [printingReceipt, setPrintingReceipt] = useState(false);
   const [invoiceNotice, setInvoiceNotice] = useState<InvoiceNotice | null>(
@@ -272,7 +273,19 @@ export function ExitModal({
   const effectivePmId = selectedPmId || defaultPm?.id || '';
   const effectivePm = pms.find((pm) => pm.id === effectivePmId);
 
-  const splitTotal = pms.reduce((sum, pm) => {
+  /**
+   * Los medios que SÍ se pueden partir en un cobro dividido.
+   *
+   * El QR queda afuera: Mercado Pago crea UNA orden por estadía, así que no
+   * hay a qué atar su línea dentro de un split. Ver `qrChargeBlockReason`.
+   *
+   * Todo lo que calcula el cobro dividido tiene que salir de acá y no de
+   * `pms`, o un importe cargado en la fila del QR se cuela igual: en el total,
+   * en las opciones de factura y en las líneas que se envían.
+   */
+  const splittablePms = pms.filter((pm) => !isMercadoPagoMethod(pm));
+
+  const splitTotal = splittablePms.reduce((sum, pm) => {
     const v = parseFloat(splitAmounts[pm.id]?.replace(',', '.') || '0');
     return sum + (Number.isFinite(v) ? v : 0);
   }, 0);
@@ -329,8 +342,58 @@ export function ExitModal({
   const qrApproved = mpIntent.intent?.status === 'approved';
   const qrPaymentMethod = pms.find((pm) => isMercadoPagoMethod(pm));
 
+  /**
+   * Hay un cobro esperando a que el cliente escanee.
+   *
+   * Mientras viva, el cartel del mostrador está comprometido con ESE importe:
+   * el próximo que escanee paga el monto de este auto, y ningún otro vehículo
+   * puede cobrarse por QR. Por eso cerrar la ventana no puede ser un gesto
+   * descuidado ni dejarlo colgado en silencio, que es lo que pasaba antes.
+   *
+   * El acreditado NO cuenta acá: ese es plata que ya entró y el operario
+   * tiene que poder aplicarla al cerrar, no cancelarla.
+   */
+  const qrWaiting =
+    mpIntent.intent !== null &&
+    (mpIntent.intent.status === 'created' ||
+      mpIntent.intent.status === 'pending');
+
+  /**
+   * Cerrar con un cobro esperando: se cancela, pero se pregunta antes.
+   *
+   * Las dos mitades son inseparables. Cancelar sin preguntar convertiría un
+   * Escape de más en perder el QR con el cliente escaneando; preguntar sin
+   * cancelar deja el cartel armado con el importe de un auto que ya se fue.
+   */
+  const requestClose = useCallback(() => {
+    if (saving) return;
+    if (qrWaiting) {
+      setConfirmingClose(true);
+      return;
+    }
+    onClose();
+  }, [onClose, qrWaiting, saving]);
+
+  // Escape cierra, pero no mientras hay un cobro esperando: ahí el cierre pasa
+  // por el botón, que pregunta. Un roce de teclado no puede cancelar un QR que
+  // el cliente está por escanear.
+  useEscapeKey(requestClose, !saving && !qrWaiting);
+
+  const closeAndCancelQr = useCallback(async () => {
+    setCancelingOnClose(true);
+    try {
+      // `cancel()` relee el intento antes de dar nada por hecho: si el cliente
+      // pagó justo en este segundo, el cobro no se pierde.
+      await mpIntent.cancel();
+    } finally {
+      setCancelingOnClose(false);
+      setConfirmingClose(false);
+      onClose();
+    }
+  }, [mpIntent, onClose]);
+
   const splitInvoiceOptions = splitEnabled
-    ? pms
+    ? splittablePms
         .map((pm) => ({
           id: pm.id,
           name: pm.name,
@@ -540,7 +603,7 @@ export function ExitModal({
     let issuedOnCharge = false;
 
     if (splitEnabled) {
-      const lines = pms
+      const lines = splittablePms
         .map((pm) => {
           const v = parseFloat(splitAmounts[pm.id]?.replace(',', '.') || '0');
           return { pm, v: Number.isFinite(v) ? v : 0 };
@@ -854,7 +917,7 @@ export function ExitModal({
       className="rate-dialog-backdrop"
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <section
@@ -882,7 +945,7 @@ export function ExitModal({
           <button
             type="button"
             className="rate-dialog-close"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={saving}
             aria-label="Cerrar"
           >
@@ -1072,7 +1135,7 @@ export function ExitModal({
                 <button
                   type="button"
                   className="primary-button compact"
-                  onClick={onClose}
+                  onClick={requestClose}
                 >
                   Cerrar
                 </button>
@@ -1301,7 +1364,7 @@ export function ExitModal({
               ) : null}
             </div>
 
-            {pms.length > 1 && !closesWithoutCharge ? (
+            {splittablePms.length > 1 && !closesWithoutCharge ? (
               <label className="exit-split-toggle">
                 <input
                   type="checkbox"
@@ -1314,7 +1377,10 @@ export function ExitModal({
 
             {splitEnabled ? (
               <div className="exit-split">
-                {pms.map((pm) => (
+                {/* `splittablePms` y no `pms`: el QR no aparece acá. Cobra
+                    el total de la estadía y Mercado Pago crea una sola orden
+                    por auto, así que una fila suya sólo podría confundir. */}
+                {splittablePms.map((pm) => (
                   <div key={pm.id} className="exit-split-row">
                     <span className="exit-split-name">{pm.name}</span>
                     <div className="exit-money-input exit-money-input--compact">
@@ -1453,7 +1519,7 @@ export function ExitModal({
               <button
                 type="button"
                 className="ghost-button"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={saving}
               >
                 Cancelar
@@ -1494,6 +1560,18 @@ export function ExitModal({
           </form>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirmingClose}
+        title="Hay un cobro con QR esperando"
+        message={`Se generó un cobro por ${formatArs(amountToCharge)} y el cliente todavía no escaneó. Si lo dejás activo, el cartel del mostrador sigue armado con ese importe y lo paga el próximo que lo escanee. Al salir se cancela.`}
+        confirmLabel="Cancelar el cobro y salir"
+        cancelLabel="Seguir esperando"
+        variant="warning"
+        isPending={cancelingOnClose}
+        onCancel={() => setConfirmingClose(false)}
+        onConfirm={closeAndCancelQr}
+      />
     </div>
   );
 }

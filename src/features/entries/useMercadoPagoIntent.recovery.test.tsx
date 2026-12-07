@@ -8,12 +8,14 @@ import { useMercadoPagoIntent } from './useMercadoPagoIntent';
 
 const mock = vi.hoisted(() => ({
   list: vi.fn(),
+  listOpen: vi.fn(),
   create: vi.fn(),
   get: vi.fn(),
   cancel: vi.fn(),
 }));
 vi.mock('../../lib/api/payment-intents', () => ({
   listUnconsumedPaymentIntents: mock.list,
+  listOpenPaymentIntents: mock.listOpen,
   createPaymentIntent: mock.create,
   getPaymentIntent: mock.get,
   cancelPaymentIntent: mock.cancel,
@@ -31,6 +33,13 @@ const approved: PaymentIntentDto = {
   updatedAt: '2026-10-08T15:47:59.000Z',
   expiresAt: '2026-10-08T15:52:29.000Z',
   approvedAt: '2026-10-08T15:47:59.000Z',
+};
+
+/** El mismo cobro, pero todavía esperando a que el cliente escanee. */
+const waiting: PaymentIntentDto = {
+  ...approved,
+  status: 'pending',
+  approvedAt: undefined,
 };
 
 let root: Root;
@@ -54,6 +63,7 @@ beforeEach(() => {
   ).IS_REACT_ACT_ENVIRONMENT = true;
   vi.resetAllMocks();
   mock.list.mockResolvedValue([]);
+  mock.listOpen.mockResolvedValue([]);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -93,4 +103,28 @@ it('no consulta cobros al abrir sin conexion', async () => {
   await act(() => Promise.resolve(root.render(<Harness isOnline={false} />)));
   expect(state.isRestoring).toBe(false);
   expect(mock.list).not.toHaveBeenCalled();
+});
+
+it('recupera el QR que todavia espera ser escaneado, con su contador', async () => {
+  // El caso que dejaba al operario sin salida: cerró la ventana porque el
+  // cliente dijo que no tenia internet, y al volver a abrir no habia ni
+  // cartel ni contador ni boton de cancelar. Generar otro chocaba contra el
+  // indice unico y habia que esperar los cinco minutos.
+  mock.listOpen.mockResolvedValue([waiting]);
+  await act(() => Promise.resolve(root.render(<Harness />)));
+
+  expect(state.intent).toEqual(waiting);
+  expect(state.view?.canCancel).toBe(true);
+  expect(state.view?.showCountdown).toBe(true);
+  expect(mock.create).not.toHaveBeenCalled();
+});
+
+it('el acreditado gana sobre el que espera: ese pago no se puede perder', async () => {
+  mock.list.mockResolvedValue([approved]);
+  mock.listOpen.mockResolvedValue([waiting]);
+  await act(() => Promise.resolve(root.render(<Harness />)));
+
+  expect(state.intent?.status).toBe('approved');
+  // Ni siquiera hace falta preguntar por los que esperan.
+  expect(mock.listOpen).not.toHaveBeenCalled();
 });

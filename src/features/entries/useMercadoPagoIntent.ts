@@ -3,6 +3,7 @@ import {
   cancelPaymentIntent,
   createPaymentIntent,
   getPaymentIntent,
+  listOpenPaymentIntents,
   listUnconsumedPaymentIntents,
   isTerminalIntentStatus,
   type PaymentIntentDto,
@@ -245,19 +246,47 @@ export function useMercadoPagoIntent(params: {
     };
   }, []);
 
+  /**
+   * Recupera lo que esta estadía tenga en curso al montar el modal.
+   *
+   * Busca en dos listas, y el orden importa:
+   *
+   * 1. Los ACREDITADOS, porque un pago ya cobrado es lo que no se puede
+   *    perder: el cliente pagó desde el auto y el operario tiene que poder
+   *    aplicarlo al cerrar.
+   * 2. Los que están ESPERANDO que alguien escanee. Antes no se miraban, y
+   *    por eso cerrar la ventana con un QR pendiente era un callejón sin
+   *    salida: al reabrir no volvía el cartel ni el contador, generar otro
+   *    chocaba contra el índice único, y el botón de cancelar no se dibujaba
+   *    porque no había intento en memoria. La única salida eran los cinco
+   *    minutos del vencimiento.
+   *
+   * El contador no se reinicia: `secondsLeft` se calcula contra el
+   * `expiresAt` del DTO, que es un instante absoluto, así que sobrevive a
+   * cerrar y volver a abrir.
+   */
   const restoreApproved = useCallback(async (): Promise<boolean> => {
     const approved = await listUnconsumedPaymentIntents({
       tenantId,
       bearer: accessToken,
     });
-    const existing = approved.find((item) => item.entryId === entryId);
-    if (
-      !existing ||
-      !mountedRef.current ||
-      scopeRef.current !== `${tenantId}:${entryId}`
-    )
-      return false;
-    setIntent(existing);
+    const stillValid = () =>
+      mountedRef.current && scopeRef.current === `${tenantId}:${entryId}`;
+
+    const paid = approved.find((item) => item.entryId === entryId);
+    if (paid) {
+      if (!stillValid()) return false;
+      setIntent(paid);
+      return true;
+    }
+
+    const open = await listOpenPaymentIntents({
+      tenantId,
+      bearer: accessToken,
+    });
+    const waiting = open.find((item) => item.entryId === entryId);
+    if (!waiting || !stillValid()) return false;
+    setIntent(waiting);
     return true;
   }, [accessToken, entryId, tenantId]);
 
