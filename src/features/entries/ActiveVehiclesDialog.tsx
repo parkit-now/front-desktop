@@ -26,6 +26,8 @@ import { EntryDeleteAction } from './EntryDeleteAction';
 import { EntryDeleteDialog } from './EntryDeleteDialog';
 import { entryDeletionBlockers } from './entryDeletion';
 import { InlineEntryField } from './InlineEntryField';
+import { OpenQrChargeNotice } from './OpenQrChargeNotice';
+import { useOpenQrCharge } from './useOpenQrCharge';
 import { formatArgentinaDateTime } from '../../lib/format/argentina';
 import { useToast } from '../../lib/notifications/ToastProvider';
 import { translateApiError } from '../../lib/api/translate';
@@ -116,6 +118,12 @@ export function ActiveVehiclesDialog({
   const { showToast } = useToast();
   const [photoDetection, setPhotoDetection] =
     useState<LocalLprDetectionEvent | null>(null);
+  const openQr = useOpenQrCharge({
+    tenantId,
+    accessToken,
+    isOnline,
+    enabled: true,
+  });
   const activeEntries = useLiveQuery(
     () =>
       localDb.entries
@@ -454,6 +462,33 @@ export function ActiveVehiclesDialog({
             <X size={18} />
           </button>
         </header>
+
+        {openQr.charge ? (
+          <OpenQrChargeNotice
+            charge={openQr.charge}
+            plate={
+              rows.find((row) => row.id === openQr.charge?.entryId)?.plate ??
+              null
+            }
+            canceling={openQr.canceling}
+            onCancel={() => {
+              void openQr.cancel().then((ok) => {
+                showToast(
+                  ok
+                    ? {
+                        message: 'Se canceló el cobro con QR.',
+                        kind: 'success',
+                      }
+                    : {
+                        message:
+                          'No se pudo cancelar: puede que el cliente acabe de pagar. Revisá el egreso de ese auto.',
+                        kind: 'error',
+                      },
+                );
+              });
+            }}
+          />
+        ) : null}
 
         <div className="active-vehicles-dialog__table data-table-host">
           <DataTable

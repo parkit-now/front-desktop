@@ -125,6 +125,28 @@ export function listUnconsumedPaymentIntents(input: {
 }
 
 /**
+ * El cobro con QR que está esperando a que el cliente escanee, si lo hay.
+ *
+ * Hay a lo sumo uno por playa, y mientras viva el cartel del mostrador está
+ * comprometido con ESE importe: ningún otro auto puede cobrarse por QR, y el
+ * que escanee paga el monto del anterior. Por eso hace falta poder verlo —y
+ * cancelarlo— desde afuera del modal de cobro.
+ *
+ * El backend barre lo vencido antes de responder, así que lo que vuelve está
+ * vivo de verdad y no es un intento podrido que nadie tocó.
+ */
+export function listOpenPaymentIntents(input: {
+  tenantId: string;
+  bearer: string;
+}): Promise<PaymentIntentDto[]> {
+  return apiRequest<PaymentIntentDto[]>({
+    method: 'GET',
+    path: `/tenants/${encodeURIComponent(input.tenantId)}/payment-intents?filter=open`,
+    bearer: input.bearer,
+  });
+}
+
+/**
  * Lee el estado actual. Es lo que poolea el modal mientras espera.
  *
  * Vence el intento PEREZOSAMENTE: si `expiresAt` ya pasó, este GET lo mueve a

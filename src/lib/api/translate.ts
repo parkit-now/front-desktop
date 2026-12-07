@@ -143,11 +143,15 @@ const CODE_MESSAGES: Record<string, string> = {
     'Este vehículo ya tiene un cobro con QR en curso. Esperá a que se pague o cancelalo antes de generar otro.',
   // El bloqueo es del auto DE AL LADO. Es un code distinto del anterior a
   // propósito: el cartel del QR es uno solo y la caja sostiene una orden a la
-  // vez, así que acá no hay nada que cancelar — hay que esperar, o cobrar en
-  // efectivo. Decirle "ya hay un cobro abierto" a secas lo mandaría a buscar
-  // un botón de cancelar que corresponde a otra estadía.
+  // vez, así que el botón de cancelar de ESTA pantalla no sirve — el cobro
+  // que molesta es de otra estadía.
+  //
+  // El texto decía "esperá a que termine", que era la única salida cuando ese
+  // cobro sólo se veía desde el egreso que lo generó. Ahora se puede cancelar
+  // desde Autos en base, así que el mensaje manda ahí en vez de a esperar
+  // cinco minutos con el cliente en la ventanilla.
   PAYMENT_INTENT_POS_BUSY:
-    'Hay un cobro con QR en curso para otro vehículo: el cartel del QR es uno solo. Esperá a que termine o cobrá en efectivo.',
+    'Hay un cobro con QR en curso para otro vehículo y el cartel del QR es uno solo. Cancelalo desde "Ver autos en base" o cobrá en efectivo.',
   PAYMENT_INTENT_NOT_CANCELABLE:
     'Este cobro ya no se puede cancelar: se pagó, venció o ya se canceló. Actualizá la pantalla para ver cómo quedó.',
   PAYMENT_INTENT_ENTRY_CLOSED:
