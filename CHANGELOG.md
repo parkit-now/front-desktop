@@ -1,3 +1,10 @@
+# [1.30.0](https://github.com/parkit-now/front-desktop/compare/v1.29.0...v1.30.0) (2026-12-08)
+
+
+### Features
+
+* **reservas:** advertir al desactivar tarifas asociadas a reservas ([8535419](https://github.com/parkit-now/front-desktop/commit/8535419a04c8f8970f16e07286e5e5f71e3954cf))
+
 # [1.29.0](https://github.com/parkit-now/front-desktop/compare/v1.28.1...v1.29.0) (2026-12-07)
 
 
