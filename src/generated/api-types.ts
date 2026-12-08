@@ -4194,14 +4194,22 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             totalSpots: number | null;
         };
         DriverParkingDetailDto: {
@@ -4219,16 +4227,24 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
             /** @description Días hacia adelante en los que se puede reservar. */
             reservationMaxDaysAhead: number;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             /** @description Rangos de apertura por día; vacío si no hay horarios. */
             schedules: components["schemas"]["DriverScheduleDto"][];
             totalSpots: number | null;
@@ -4250,14 +4266,22 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             totalSpots: number | null;
         };
         DriverReservationDetailDto: {
@@ -4308,6 +4332,14 @@ export interface components {
             /** @description Categoría del vehículo del conductor al reservar (snapshot). null en las reservas anteriores a las categorías. */
             vehicleCategory: components["schemas"]["VehicleCategory"] | null;
             vehiclePlate: string;
+        };
+        DriverReservationRateDto: {
+            category: string;
+            fractionPriceArs: number;
+            hourPriceArs: number;
+            mediaEstadiaPriceArs: number;
+            name: string;
+            stayPriceArs: number;
         };
         DriverReservationRulesDto: {
             /** @description auto = se confirma sola; manual = la acepta el dueño. */
@@ -8986,6 +9018,8 @@ export interface operations {
                 /** @description Radio de búsqueda en metros. */
                 radiusMeters?: number;
                 vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
             };
             header?: never;
             path?: never;
@@ -9007,6 +9041,8 @@ export interface operations {
         parameters: {
             query?: {
                 vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
             };
             header?: never;
             path: {
@@ -9070,6 +9106,8 @@ export interface operations {
                 /** @description Texto a buscar en el nombre o la dirección (sin distinguir mayúsculas). Mínimo 2 caracteres, sin contar los espacios de los extremos. */
                 q: string;
                 vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
             };
             header?: never;
             path?: never;
