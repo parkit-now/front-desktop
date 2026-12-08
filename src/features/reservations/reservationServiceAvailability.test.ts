@@ -6,6 +6,8 @@ function service(
   patch: Partial<ServiceCatalogItemDto> = {},
 ): ServiceCatalogItemDto {
   return {
+    version: 1,
+    reservationCategoryRates: [],
     acceptanceMode: 'auto',
     approvalWindowMinutes: 15,
     code: 'ADVANCE_RESERVATION',

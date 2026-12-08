@@ -211,6 +211,9 @@ describe('RatesPanel', () => {
     await waitForText('DIA AUTO');
 
     await click('Desactivar DIA AUTO');
+    expect(document.body.textContent).toContain(
+      'se pausarán las categorías asociadas',
+    );
     await confirm('Desactivar');
     expect(api.updateRate).toHaveBeenCalledWith(
       expect.objectContaining({ rateId: 'auto', body: { isActive: false } }),
@@ -237,6 +240,18 @@ describe('RatesPanel', () => {
     await confirm('Eliminar');
     await waitForText('Tarifa eliminada.');
     expect(await localDb.rates.get('moto')).toBeUndefined();
+  });
+
+  it('advierte que la pausa de reservas offline ocurre al sincronizar', async () => {
+    network.isOnline = false;
+    await render();
+    await waitForText('DIA AUTO');
+    await click('Desactivar DIA AUTO');
+    expect(document.body.textContent).toContain('cuando se sincronice');
+    expect(document.body.textContent).toContain(
+      'Las reservas existentes conservarán sus precios.',
+    );
+    expect(api.updateRate).not.toHaveBeenCalled();
   });
 
   it('sin permisos no muestra acciones', async () => {

@@ -236,6 +236,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/table-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminTableTemplatesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/table-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AdminTableTemplatesController_save"];
+        post?: never;
+        delete: operations["AdminTableTemplatesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/table-templates/import/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminTableTemplatesController_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -1581,6 +1629,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenantId}/entries/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the ids of every live entry, for offline reconciliation */
+        get: operations["EntriesController_findAllIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenantId}/entries/lpr": {
         parameters: {
             query?: never;
@@ -2077,6 +2142,8 @@ export interface paths {
          * @description The orphan payments: charges Mercado Pago already credited that have not become a payment transaction yet, newest first.
          *
          *     They exist because paying and closing the stay are two different moments — the customer pays from the car, the operator closes when done. Money sitting here is real money that will not show up in the till count until somebody applies it.
+         *
+         *     With `filter=open` it returns instead the charge still waiting to be scanned, if any. There is at most one per entity, and while it lives it holds the printed QR sign hostage: no other car can be charged that way. The till needs to see it from outside the charge modal to be able to cancel it.
          */
         get: operations["paymentIntentsListUnconsumed"];
         put?: never;
@@ -2222,6 +2289,54 @@ export interface paths {
         };
         /** Pull incremental payment transaction changes for sync */
         get: operations["PaymentTransactionsController_pullChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenantId}/plate-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlateProfilesController_list"];
+        put?: never;
+        post: operations["PlateProfilesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenantId}/plate-profiles/{plate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlateProfilesController_get"];
+        put?: never;
+        post?: never;
+        delete: operations["PlateProfilesController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["PlateProfilesController_update"];
+        trace?: never;
+    };
+    "/tenants/{tenantId}/plate-profiles/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlateProfilesController_changes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2599,6 +2714,54 @@ export interface paths {
         patch: operations["tenantStaffUpdate"];
         trace?: never;
     };
+    "/tenants/{tenantId}/table-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TableTemplatesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenantId}/table-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TableTemplatesController_save"];
+        post?: never;
+        delete: operations["TableTemplatesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenantId}/table-templates/import/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TableTemplatesController_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/{tenantId}/vehicle-types": {
         parameters: {
             query?: never;
@@ -2747,156 +2910,6 @@ export interface paths {
          * @description Las 8 categorías de la plataforma, ordenadas por `sortOrder`. Lista cerrada: se cambia sólo por migración. No requiere tenant.
          */
         get: operations["vehicleCategoriesList"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/admin/table-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminTableTemplatesController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/admin/table-templates/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["AdminTableTemplatesController_save"];
-        post?: never;
-        delete: operations["AdminTableTemplatesController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/admin/table-templates/import/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AdminTableTemplatesController_import"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/tenants/{tenantId}/table-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["TableTemplatesController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/tenants/{tenantId}/table-templates/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["TableTemplatesController_save"];
-        post?: never;
-        delete: operations["TableTemplatesController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-
-    "/tenants/{tenantId}/table-templates/import/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["TableTemplatesController_import"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{tenantId}/plate-profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["PlateProfilesController_list"];
-        put?: never;
-        post: operations["PlateProfilesController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/{tenantId}/plate-profiles/{plate}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["PlateProfilesController_get"];
-        put?: never;
-        post?: never;
-        delete: operations["PlateProfilesController_remove"];
-        options?: never;
-        head?: never;
-        patch: operations["PlateProfilesController_update"];
-        trace?: never;
-    };
-    "/tenants/{tenantId}/plate-profiles/changes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["PlateProfilesController_changes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3630,11 +3643,13 @@ export interface components {
             plates: string[];
         };
         CreateDriverVehicleDto: {
+            /** @description Marca del catálogo (`GET /driver/vehicle-catalog`). No se acepta texto libre: una marca que no está da 400. */
             brand?: string | null;
             /** @description Categoría de la plataforma (`GET /vehicle-categories`). Sólo se aceptan las reservables: una categoría que no lo es (bici, camión, otro) da 400. */
             category: components["schemas"]["ReservableVehicleCategory"];
             /** @description Marcarlo como principal. El primer vehículo del conductor es principal siempre. */
             isPrimary?: boolean;
+            /** @description Modelo del catálogo para esa marca. Puede ir la marca sola; un modelo sin marca, o que no es de esa marca, da 400. */
             model?: string | null;
             /**
              * @description Se normaliza (mayúsculas, sin espacios ni guiones).
@@ -3774,6 +3789,24 @@ export interface components {
             /** @example Naranja X */
             name: string;
         };
+        CreatePlateProfileDto: {
+            color?: string | null;
+            expectedVersion: number;
+            /** Format: uuid */
+            mutationId: string;
+            /**
+             * Format: date-time
+             * @description Original owner edit time, preserved by offline retries.
+             */
+            occurredAt: string;
+            plate: string;
+            /** Format: uuid */
+            rateId?: string | null;
+            vehicleBrand?: string | null;
+            vehicleModel?: string | null;
+            /** Format: uuid */
+            vehicleTypeId?: string | null;
+        };
         CreateQuoteDto: {
             /**
              * Format: date-time
@@ -3849,6 +3882,8 @@ export interface components {
             id: string;
             /** Format: uuid */
             parkingId: string;
+            /** @description Category-based pricing contract. New reservations require version 2. */
+            pricingVersion?: number;
             /** @description A dónde vuelve el conductor después de pagar (parkit://, exp:// o http://localhost:8081/). Con él la reserva nace en pending_payment y la respuesta trae el checkout. Sin él: 422 RESERVATION_CLIENT_OUTDATED (una app vieja no sabe pagar). */
             returnUrl?: string;
             /**
@@ -4013,6 +4048,16 @@ export interface components {
              */
             reason?: string;
         };
+        DeletePlateProfileDto: {
+            expectedVersion: number;
+            /** Format: uuid */
+            mutationId: string;
+            /**
+             * Format: date-time
+             * @description Original owner edit time, preserved by offline retries.
+             */
+            occurredAt: string;
+        };
         DeleteVehicleTypeResultDto: {
             /**
              * Format: uuid
@@ -4149,14 +4194,22 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             totalSpots: number | null;
         };
         DriverParkingDetailDto: {
@@ -4174,16 +4227,24 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
             /** @description Días hacia adelante en los que se puede reservar. */
             reservationMaxDaysAhead: number;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             /** @description Rangos de apertura por día; vacío si no hay horarios. */
             schedules: components["schemas"]["DriverScheduleDto"][];
             totalSpots: number | null;
@@ -4205,14 +4266,22 @@ export interface components {
             openNow: boolean | null;
             /** @description Precio de la fracción de 5 minutos de la tarifa de reservas en ARS. null si la playa no toma reservas. */
             reservationFractionPriceArs: number | null;
-            /** @description Precio de la hora de la tarifa de reservas en ARS, igual para cualquier vehículo. null si la playa no toma reservas. */
+            /** @description Precio de la hora para la categoría consultada. null si no toma reservas. */
             reservationHourPriceArs: number | null;
             /** @description Horario efectivo de reservas por día: el de apertura si el dueño no cargó uno propio. null si la playa no toma reservas. */
             reservationHours: components["schemas"]["DriverScheduleDto"][] | null;
+            /** @description Tope de media estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationMediaEstadiaPriceArs: number | null;
+            /** @description Tarifas operativas publicadas por categoría. */
+            reservationRates?: components["schemas"]["DriverReservationRateDto"][];
             /** @description Reglas de la reserva. null si la playa no toma reservas. */
             reservationRules: components["schemas"]["DriverReservationRulesDto"] | null;
+            /** @description Tope de estadía en ARS; 0 sin tope, null sin reservas. */
+            reservationStayPriceArs: number | null;
             /** @description Categorías de vehículo que pueden reservar. null si la playa no toma reservas. */
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][] | null;
+            /** @description Categoría del modelo en este estacionamiento; null si no se pudo identificar. */
+            resolvedVehicleCategory?: string | null;
             totalSpots: number | null;
         };
         DriverReservationDetailDto: {
@@ -4263,6 +4332,14 @@ export interface components {
             /** @description Categoría del vehículo del conductor al reservar (snapshot). null en las reservas anteriores a las categorías. */
             vehicleCategory: components["schemas"]["VehicleCategory"] | null;
             vehiclePlate: string;
+        };
+        DriverReservationRateDto: {
+            category: string;
+            fractionPriceArs: number;
+            hourPriceArs: number;
+            mediaEstadiaPriceArs: number;
+            name: string;
+            stayPriceArs: number;
         };
         DriverReservationRulesDto: {
             /** @description auto = se confirma sola; manual = la acepta el dueño. */
@@ -4567,6 +4644,10 @@ export interface components {
              * @description Set when entry was authorized via whitelist
              */
             whitelistId?: string;
+        };
+        EntryIdsResponseDto: {
+            /** @description Ids of every live entry of the tenant. Soft-deleted rows are excluded on purpose: the desktop client uses this list to prune local rows the server no longer has. */
+            ids: string[];
         };
         ForgotPasswordDto: {
             /**
@@ -5900,6 +5981,36 @@ export interface components {
             x: number;
             y: number;
         };
+        PlateProfileChangesDto: {
+            items: components["schemas"]["PlateProfileDto"][];
+            maxSeq: number;
+        };
+        PlateProfileDto: {
+            color: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            editVersion: number;
+            /** Format: date-time */
+            lastEnteredAt: string | null;
+            lastEntryId: string | null;
+            /** Format: date-time */
+            learnAfter: string | null;
+            plate: string;
+            rateId: string | null;
+            rateName: string | null;
+            syncSeq: number;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: date-time */
+            updatedAt: string;
+            vehicleBrand: string | null;
+            vehicleModel: string | null;
+            vehicleTypeId: string | null;
+            vehicleTypeName: string | null;
+            version: number;
+        };
         ProblemDetailsDto: {
             /**
              * @description Stable, machine-readable identifier of the error class (SCREAMING_SNAKE_CASE). Independent of HTTP status and wording. Clients map this to a localized user-facing message.
@@ -6027,6 +6138,20 @@ export interface components {
          * @enum {string}
          */
         ReservationAcceptanceMode: "auto" | "manual";
+        ReservationCategoryRateDto: {
+            /** @description The assigned rate exists and is active. */
+            available: boolean;
+            /** @enum {string} */
+            category: "car" | "suv" | "pickup" | "van" | "motorcycle";
+            /** Format: uuid */
+            rateId: string | null;
+        };
+        ReservationCategoryRateInputDto: {
+            /** @enum {string} */
+            category: "car" | "suv" | "pickup" | "van" | "motorcycle";
+            /** Format: uuid */
+            rateId: string;
+        };
         ReservationCheckoutDto: {
             /** @description Donde paga el conductor; null si ya no hay nada que pagar. */
             checkoutUrl: string | null;
@@ -6312,6 +6437,21 @@ export interface components {
              */
             tz: string;
         };
+        SaveTableTemplateDto: {
+            /** @description Version 1 table view: columns, filters, sorting, globalSearch, optional globalSearchMode, pagination. */
+            config: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description Legacy creation date, used only during initial import.
+             */
+            createdAt?: string;
+            description?: string;
+            /** Format: uuid */
+            mutationId: string;
+            name: string;
+        };
         ScheduleChangesResponseDto: {
             items: components["schemas"]["ScheduleDto"][];
             /** @description Highest sync sequence included in this page. */
@@ -6359,6 +6499,7 @@ export interface components {
             readiness: components["schemas"]["ReservationReadinessDto"];
             /** @description Plazas que se pueden reservar a la vez (sólo ADVANCE_RESERVATION). */
             reservableSpots: number | null;
+            reservationCategoryRates: components["schemas"]["ReservationCategoryRateDto"][];
             /** @description opening = se reserva en el horario de apertura; custom = en los rangos de GET /services/ADVANCE_RESERVATION/hours. */
             reservationHoursMode: components["schemas"]["ReservationHoursMode"];
             /**
@@ -6370,6 +6511,7 @@ export interface components {
             reservationVehicleCategories: components["schemas"]["ReservableVehicleCategory"][];
             /** @description Reservas confirmadas con ingreso futuro: siguen vigentes aunque se desactive el servicio. */
             upcomingPaidReservations: number;
+            version: number;
         };
         ServiceChangesResponseDto: {
             items: components["schemas"]["ServiceDto"][];
@@ -6394,6 +6536,7 @@ export interface components {
             lateCancelRefundPct: number;
             /** @description ADVANCE_RESERVATION: plazas que se pueden reservar a la vez. null = sin configurar. */
             reservableSpots: number | null;
+            reservationCategoryRates: components["schemas"]["ReservationCategoryRateDto"][];
             /** @description ADVANCE_RESERVATION: opening | custom. */
             reservationHoursMode: string;
             /**
@@ -6546,6 +6689,24 @@ export interface components {
             previousDay: components["schemas"]["DayComparisonDto"];
             /** @description Same weekday one week back, truncated to the same elapsed offset. Weekday-aligned because parking demand swings hard between weekdays and weekends. */
             previousWeek: components["schemas"]["DayComparisonDto"];
+        };
+        TableTemplateDto: {
+            config: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            description?: string;
+            id: string;
+            name: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TableTemplateMutationDto: {
+            /** Format: uuid */
+            mutationId: string;
         };
         TaxpayerDto: {
             /** @description Homologación: ARCA no tiene datos de prueba de este CUIT y se tomó como Responsable Inscripto para poder probar la Factura A. */
@@ -6816,11 +6977,13 @@ export interface components {
             username?: string;
         };
         UpdateDriverVehicleDto: {
+            /** @description Marca del catálogo (`GET /driver/vehicle-catalog`). No se acepta texto libre: una marca que no está da 400. */
             brand?: string | null;
             /** @description Categoría de la plataforma; sólo las reservables. No se puede cambiar con una reserva activa del vehículo. */
             category?: components["schemas"]["ReservableVehicleCategory"];
             /** @description true lo marca como principal (y desmarca al anterior). Para cambiar el principal se marca otro: false no se acepta. */
             isPrimary?: boolean;
+            /** @description Modelo del catálogo para esa marca. Puede ir la marca sola; un modelo sin marca, o que no es de esa marca, da 400. */
             model?: string | null;
             /**
              * @description Se normaliza. No se puede cambiar con una reserva activa del vehículo.
@@ -7014,6 +7177,23 @@ export interface components {
              */
             status: "active" | "maintenance";
         };
+        UpdatePlateProfileDto: {
+            color?: string | null;
+            expectedVersion: number;
+            /** Format: uuid */
+            mutationId: string;
+            /**
+             * Format: date-time
+             * @description Original owner edit time, preserved by offline retries.
+             */
+            occurredAt: string;
+            /** Format: uuid */
+            rateId?: string | null;
+            vehicleBrand?: string | null;
+            vehicleModel?: string | null;
+            /** Format: uuid */
+            vehicleTypeId?: string | null;
+        };
         UpdateRateDto: {
             /**
              * @description Si los autos que están adentro con esta tarifa pasan a los precios nuevos. Ausente o false = se quedan con el precio que tenían al entrar, que es el comportamiento histórico. Sólo aplica si el body trae algún precio: mandarlo con un cambio de nombre no hace nada.
@@ -7087,6 +7267,8 @@ export interface components {
             earlyArrivalMinutes?: number;
             /** @description Whether the amenity is offered by the tenant. */
             enabled?: boolean;
+            /** @description Required when publishing reservation category rates. */
+            expectedVersion?: number;
             /** @description Sólo ADVANCE_RESERVATION: cancelación gratis, en minutos. */
             freeCancelMinutes?: number;
             /** @description Sólo ADVANCE_RESERVATION: tolerancia de no-show, en minutos. */
@@ -7095,6 +7277,7 @@ export interface components {
             lateCancelRefundPct?: number;
             /** @description Sólo ADVANCE_RESERVATION: plazas que se pueden reservar a la vez, hasta la capacidad de la playa. null lo deja sin configurar. */
             reservableSpots?: number | null;
+            reservationCategoryRates?: components["schemas"]["ReservationCategoryRateInputDto"][];
             /**
              * Format: uuid
              * @description Sólo ADVANCE_RESERVATION: id de una tarifa activa de la playa con la que se cotizan y cobran las reservas. null la desasocia.
@@ -7409,117 +7592,6 @@ export interface components {
             vehicleCount: number;
             /** @description Versión de la fila, para optimistic locking. Reenviala como `?expectedVersion=N` en PATCH y DELETE. */
             version: number;
-        };
-
-        SaveTableTemplateDto: {
-            /** @description Version 1 table view: columns, filters, sorting, globalSearch, optional globalSearchMode, pagination. */
-            config: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description Legacy creation date, used only during initial import.
-             */
-            createdAt?: string;
-            description?: string;
-            /** Format: uuid */
-            mutationId: string;
-            name: string;
-        };
-
-        TableTemplateDto: {
-            config: {
-                [key: string]: unknown;
-            };
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            deletedAt: string | null;
-            description?: string;
-            id: string;
-            name: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-
-        TableTemplateMutationDto: {
-            /** Format: uuid */
-            mutationId: string;
-        };
-        CreatePlateProfileDto: {
-            color?: string | null;
-            expectedVersion: number;
-            /** Format: uuid */
-            mutationId: string;
-            /**
-             * Format: date-time
-             * @description Original owner edit time, preserved by offline retries.
-             */
-            occurredAt: string;
-            plate: string;
-            /** Format: uuid */
-            rateId?: string | null;
-            vehicleBrand?: string | null;
-            vehicleModel?: string | null;
-            /** Format: uuid */
-            vehicleTypeId?: string | null;
-        };
-        DeletePlateProfileDto: {
-            expectedVersion: number;
-            /** Format: uuid */
-            mutationId: string;
-            /**
-             * Format: date-time
-             * @description Original owner edit time, preserved by offline retries.
-             */
-            occurredAt: string;
-        };
-        PlateProfileChangesDto: {
-            items: components["schemas"]["PlateProfileDto"][];
-            maxSeq: number;
-        };
-        PlateProfileDto: {
-            color: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            deletedAt: string | null;
-            editVersion: number;
-            /** Format: date-time */
-            lastEnteredAt: string | null;
-            lastEntryId: string | null;
-            /** Format: date-time */
-            learnAfter: string | null;
-            plate: string;
-            rateId: string | null;
-            rateName: string | null;
-            syncSeq: number;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: date-time */
-            updatedAt: string;
-            vehicleBrand: string | null;
-            vehicleModel: string | null;
-            vehicleTypeId: string | null;
-            vehicleTypeName: string | null;
-            version: number;
-        };
-        UpdatePlateProfileDto: {
-            color?: string | null;
-            expectedVersion: number;
-            /** Format: uuid */
-            mutationId: string;
-            /**
-             * Format: date-time
-             * @description Original owner edit time, preserved by offline retries.
-             */
-            occurredAt: string;
-            /** Format: uuid */
-            rateId?: string | null;
-            vehicleBrand?: string | null;
-            vehicleModel?: string | null;
-            /** Format: uuid */
-            vehicleTypeId?: string | null;
         };
     };
     responses: never;
@@ -8214,6 +8286,112 @@ export interface operations {
             };
         };
     };
+    AdminTableTemplatesController_list: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"][];
+                };
+            };
+        };
+    };
+    AdminTableTemplatesController_save: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTableTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
+    AdminTableTemplatesController_remove: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableTemplateMutationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
+    AdminTableTemplatesController_import: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTableTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
     adminUsersList: {
         parameters: {
             query?: {
@@ -8839,6 +9017,9 @@ export interface operations {
                 longitude: number;
                 /** @description Radio de búsqueda en metros. */
                 radiusMeters?: number;
+                vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
             };
             header?: never;
             path?: never;
@@ -8858,7 +9039,11 @@ export interface operations {
     };
     DriverController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
+            };
             header?: never;
             path: {
                 parkingId: string;
@@ -8920,6 +9105,9 @@ export interface operations {
                 longitude?: number;
                 /** @description Texto a buscar en el nombre o la dirección (sin distinguir mayúsculas). Mínimo 2 caracteres, sin contar los espacios de los extremos. */
                 q: string;
+                vehicleCategory?: "car" | "suv" | "pickup" | "van" | "motorcycle";
+                /** @description Vehículo del usuario autenticado; su modelo se clasifica en cada estacionamiento. */
+                vehicleId?: string;
             };
             header?: never;
             path?: never;
@@ -11407,6 +11595,28 @@ export interface operations {
             };
         };
     };
+    EntriesController_findAllIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parking lot tenant ID */
+                tenantId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryIdsResponseDto"];
+                };
+            };
+        };
+    };
     EntriesController_createFromLpr: {
         parameters: {
             query?: never;
@@ -12547,7 +12757,10 @@ export interface operations {
     };
     paymentIntentsListUnconsumed: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which charges to list. `approved` (default) returns credited payments not applied yet; `open` returns the one waiting to be scanned, if any. */
+                filter?: "approved" | "open";
+            };
             header?: never;
             path: {
                 /** @description ID of the entity (parking lot / tenant). */
@@ -13075,6 +13288,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentTransactionChangesResponseDto"];
+                };
+            };
+        };
+    };
+    PlateProfilesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileDto"][];
+                };
+            };
+        };
+    };
+    PlateProfilesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlateProfileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileDto"];
+                };
+            };
+        };
+    };
+    PlateProfilesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plate: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileDto"];
+                };
+            };
+        };
+    };
+    PlateProfilesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plate: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletePlateProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileDto"];
+                };
+            };
+        };
+    };
+    PlateProfilesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plate: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlateProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileDto"];
+                };
+            };
+        };
+    };
+    PlateProfilesController_changes: {
+        parameters: {
+            query?: {
+                afterSeq?: components["schemas"]["Object"];
+                limit?: components["schemas"]["Object"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateProfileChangesDto"];
                 };
             };
         };
@@ -13893,6 +14241,117 @@ export interface operations {
             };
         };
     };
+    TableTemplatesController_list: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"][];
+                };
+            };
+        };
+    };
+    TableTemplatesController_save: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTableTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
+    TableTemplatesController_remove: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableTemplateMutationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
+    TableTemplatesController_import: {
+        parameters: {
+            query: {
+                platform: "web" | "desktop";
+                tableKey: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTableTemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableTemplateDto"];
+                };
+            };
+        };
+    };
     vehicleTypesList: {
         parameters: {
             query?: never;
@@ -14501,367 +14960,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetailsDto"];
-                };
-            };
-        };
-    };
-
-    AdminTableTemplatesController_list: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"][];
-                };
-            };
-        };
-    };
-
-    AdminTableTemplatesController_save: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveTableTemplateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-
-    AdminTableTemplatesController_remove: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TableTemplateMutationDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-
-    AdminTableTemplatesController_import: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveTableTemplateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-
-    TableTemplatesController_list: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                tenantId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"][];
-                };
-            };
-        };
-    };
-
-    TableTemplatesController_save: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-                tenantId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveTableTemplateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-
-    TableTemplatesController_remove: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-                tenantId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TableTemplateMutationDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-
-    TableTemplatesController_import: {
-        parameters: {
-            query: {
-                platform: "web" | "desktop";
-                tableKey: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-                tenantId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveTableTemplateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TableTemplateDto"];
-                };
-            };
-        };
-    };
-    PlateProfilesController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileDto"][];
-                };
-            };
-        };
-    };
-    PlateProfilesController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePlateProfileDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileDto"];
-                };
-            };
-        };
-    };
-    PlateProfilesController_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plate: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeletePlateProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileDto"];
-                };
-            };
-        };
-    };
-    PlateProfilesController_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plate: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePlateProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileDto"];
-                };
-            };
-        };
-    };
-    PlateProfilesController_changes: {
-        parameters: {
-            query?: {
-                afterSeq?: components["schemas"]["Object"];
-                limit?: components["schemas"]["Object"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileChangesDto"];
-                };
-            };
-        };
-    };
-
-    PlateProfilesController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plate: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlateProfileDto"];
                 };
             };
         };
