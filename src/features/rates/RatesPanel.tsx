@@ -1333,7 +1333,12 @@ export function RatesPanel({
         <ConfirmDialog
           open={confirmAction !== null}
           title={confirmDialogCopy.title}
-          message={confirmDialogCopy.message}
+          message={
+            confirmDialogCopy.message +
+            (confirmAction?.kind !== 'activate'
+              ? ` Si esta tarifa se usa para reservas, se pausarán las categorías asociadas${isOnline ? '' : ' cuando se sincronice'}. Las reservas existentes conservarán sus precios.`
+              : '')
+          }
           confirmLabel={confirmDialogCopy.confirmLabel}
           variant={confirmDialogCopy.variant}
           isPending={saving}
