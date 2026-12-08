@@ -1,3 +1,10 @@
+## [1.30.1](https://github.com/parkit-now/front-desktop/compare/v1.30.0...v1.30.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ci:** que el empaquetado no dependa del push de las git notes ([8be97b8](https://github.com/parkit-now/front-desktop/commit/8be97b8b37c6b4bd2fc99a1f54d97c96ab8eb4fc))
+
 # [1.30.0](https://github.com/parkit-now/front-desktop/compare/v1.29.0...v1.30.0) (2026-12-08)
 
 
