@@ -1,3 +1,10 @@
+## [1.30.2](https://github.com/parkit-now/front-desktop/compare/v1.30.1...v1.30.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **sync:** recuperar el historial completo de cajas y cobros con sus medios de pago ([92025ca](https://github.com/parkit-now/front-desktop/commit/92025cabe5568abee8dbaf07517a512d3567c0a5))
+
 ## [1.30.1](https://github.com/parkit-now/front-desktop/compare/v1.30.0...v1.30.1) (2026-12-08)
 
 
