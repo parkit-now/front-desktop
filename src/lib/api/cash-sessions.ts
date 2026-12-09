@@ -90,9 +90,14 @@ export function updateCashSession(params: {
 export function pullCashSessionChanges(params: {
   tenantId: string;
   bearer: string;
-  query: { afterSeq: number };
+  // Generated OpenAPI currently describes these numeric query fields as Object.
+  query: { afterSeq: number; limit?: number };
 }): Promise<CashSessionChangesResponse> {
-  const qs = new URLSearchParams({ afterSeq: String(params.query.afterSeq) });
+  const qs = new URLSearchParams({
+    afterSeq: String(params.query.afterSeq ?? 0),
+  });
+  if (params.query.limit !== undefined)
+    qs.set('limit', String(params.query.limit));
   return apiRequest({
     method: 'GET',
     path: `/tenants/${params.tenantId}/cash-sessions/changes?${qs}`,

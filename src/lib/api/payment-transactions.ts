@@ -18,9 +18,14 @@ interface PaymentTransactionChangesResponse {
 export function pullPaymentTransactionChanges(params: {
   tenantId: string;
   bearer: string;
-  query: { afterSeq: number };
+  // Generated OpenAPI currently describes these numeric query fields as Object.
+  query: { afterSeq: number; limit?: number };
 }): Promise<PaymentTransactionChangesResponse> {
-  const qs = new URLSearchParams({ afterSeq: String(params.query.afterSeq) });
+  const qs = new URLSearchParams({
+    afterSeq: String(params.query.afterSeq ?? 0),
+  });
+  if (params.query.limit !== undefined)
+    qs.set('limit', String(params.query.limit));
   return apiRequest({
     method: 'GET',
     path: `/tenants/${params.tenantId}/payment-transactions/changes?${qs}`,

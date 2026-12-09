@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EntryChangesResponseDto, EntryDto } from '../api/entries';
+import type { CashSessionDto } from '../api/cash-sessions';
+import type { PaymentTransactionDto } from '../api/payment-transactions';
+import { computeSummariesBySession } from '../../features/cash-session/cashSessionUtils';
 import type { LprDetectionEventDto } from '../api/lpr-events';
 import type { PaymentMethodDto } from '../api/payment-methods';
 import type { RateDto } from '../api/rates';
@@ -7,6 +10,7 @@ import type { VehicleTypeDto } from '../api/vehicle-types';
 import type { VehicleDto } from '../api/vehicles';
 import type {
   LocalEntry,
+  LocalCashSession,
   LocalInvoice,
   LocalLprDetectionEvent,
   LocalPaymentMethod,
@@ -92,6 +96,7 @@ const h = vi.hoisted(() => {
   const lprDetectionEvents = makeTable<LocalLprDetectionEvent>();
   const invoices = makeTable<LocalInvoice>();
   const paymentTransactions = makeTable<LocalPaymentTransaction>();
+  const cashSessions = makeTable<LocalCashSession>();
 
   // Tabla keyed por `code` (no por `id`): sólo lo que usa pullVehicleCategories.
   const vehicleCategories = new Map<string, LocalVehicleCategory>();
@@ -143,6 +148,7 @@ const h = vi.hoisted(() => {
     lprDetectionEvents,
     invoices,
     paymentTransactions,
+    cashSessions,
     syncState: {
       get(key: string): Promise<SyncState | undefined> {
         return Promise.resolve(syncState.get(key));
@@ -256,7 +262,9 @@ const h = vi.hoisted(() => {
     lprDetectionEvents,
     invoices,
     paymentTransactions,
+    cashSessions,
     localDb,
+    pullCashSessionChanges: changesMock<CashSessionDto>(),
     listVehicleCategories: vi.fn(),
     pullEntryChanges,
     pullInvoiceChanges: vi.fn(
@@ -359,7 +367,13 @@ vi.mock('../api/lpr-events', async (importOriginal) => ({
   uploadLprDetectionEventImage: h.uploadLprDetectionEventImage,
 }));
 
-const { syncService } = await import('./SyncService');
+const { syncService, paymentTransactionToLocal, cashSessionToLocal } =
+  await import('./SyncService');
+
+vi.mock('../api/cash-sessions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/cash-sessions')>()),
+  pullCashSessionChanges: h.pullCashSessionChanges,
+}));
 
 describe('errores de fullSync', () => {
   it('conserva las causas y ejecuta las etapas restantes aunque fallen las nuevas funciones', async () => {
@@ -482,6 +496,7 @@ function stillOpenOnServer(id: string): EntryDto {
 beforeEach(() => {
   h.entries.clear();
   h.paymentTransactions.rows.clear();
+  h.cashSessions.rows.clear();
   h.syncState.clear();
   h.pendingOps.length = 0;
   h.rates.rows.clear();
@@ -507,6 +522,7 @@ beforeEach(() => {
   h.pullVehicleTypeChanges.mockReset();
   h.pullPaymentMethodChanges.mockReset();
   h.pullPaymentTransactionChanges.mockReset();
+  h.pullCashSessionChanges.mockReset();
   h.pullLprDetectionEventChanges.mockReset();
   h.listRates.mockReset();
   h.listEntryIds.mockReset();
@@ -515,6 +531,289 @@ beforeEach(() => {
   h.listPaymentMethods.mockReset();
   h.uploadLprDetectionEventImage.mockReset();
   syncService.setCredentials(TENANT, TOKEN);
+});
+
+function serverPayment(
+  seq: number,
+  overrides: Partial<PaymentTransactionDto> = {},
+): PaymentTransactionDto {
+  return {
+    id: `payment-${seq}`,
+    tenantId: TENANT,
+    entryId: `entry-${seq}`,
+    cashSessionId: 'session-newest',
+    paymentMethodId: 'cash',
+    paymentMethodName: 'Efectivo',
+    paymentMethodType: 'cash',
+    amount: 120,
+    version: 1,
+    syncSeq: seq,
+    updatedAt: LEFT_AT,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+function serverCashSession(
+  seq: number,
+  overrides: Partial<CashSessionDto> = {},
+): CashSessionDto {
+  return {
+    id: `session-${seq}`,
+    tenantId: TENANT,
+    openedAt: ENTERED_AT,
+    closedAt: LEFT_AT,
+    openingCash: 500,
+    leavingCash: 200,
+    version: 1,
+    syncSeq: seq,
+    updatedAt: LEFT_AT,
+    ...overrides,
+  };
+}
+
+describe('recuperación de cajas y cobros desde el servidor', () => {
+  const paymentKey = `paymentTransactions:${TENANT}`;
+  const sessionKey = `cashSessions:${TENANT}`;
+  const payments = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => serverPayment(from + index));
+
+  it('recupera todas las páginas en un equipo vacío y reconstruye el total histórico', async () => {
+    h.pullCashSessionChanges.mockResolvedValueOnce({
+      items: [serverCashSession(1, { id: 'session-newest' })],
+      maxSeq: 1,
+    });
+    h.pullPaymentTransactionChanges
+      .mockResolvedValueOnce({ items: payments(1, 500), maxSeq: 500 })
+      .mockResolvedValueOnce({ items: payments(501, 500), maxSeq: 1000 })
+      .mockResolvedValueOnce({ items: payments(1001, 251), maxSeq: 1251 });
+    await syncService.pullCashSessions();
+    await syncService.pullPaymentTransactions();
+    expect(h.paymentTransactions.rows.size).toBe(1251);
+    expect(
+      h.pullPaymentTransactionChanges.mock.calls.map(
+        ([arg]) => arg.query?.afterSeq,
+      ),
+    ).toEqual([0, 500, 1000]);
+    expect(
+      h.pullPaymentTransactionChanges.mock.calls.every(
+        ([arg]) => arg.query?.limit === 500,
+      ),
+    ).toBe(true);
+    const restored = computeSummariesBySession(
+      [...h.cashSessions.rows.values()],
+      [...h.paymentTransactions.rows.values()],
+    ).get('session-newest');
+    expect(restored).toMatchObject({
+      grandTotal: 150120,
+      cashCollected: 150120,
+      cashTotal: 150620,
+      txCount: 1251,
+    });
+    expect(h.syncState.get(paymentKey)?.lastSeq).toBe(1251);
+  });
+
+  it('recupera los medios originales del historial aunque ya no existan en el catalogo', async () => {
+    const transfer = serverPayment(501, {
+      entryId: 'entry-split',
+      paymentMethodId: undefined,
+      paymentMethodName: 'Transferencia original',
+      paymentMethodType: 'transfer',
+      amount: 10000,
+    });
+    const cash = serverPayment(502, {
+      entryId: 'entry-split',
+      paymentMethodId: 'renamed-cash',
+      paymentMethodName: 'Caja original',
+      paymentMethodType: 'cash',
+      amount: 20000,
+    });
+    h.pullPaymentTransactionChanges
+      .mockResolvedValueOnce({ items: payments(1, 500), maxSeq: 500 })
+      .mockResolvedValueOnce({ items: [transfer, cash], maxSeq: 502 });
+
+    await syncService.pullPaymentTransactions();
+
+    expect(h.paymentMethods.rows.size).toBe(0);
+    expect(h.paymentTransactions.rows.get(transfer.id)).toMatchObject({
+      entryId: 'entry-split',
+      paymentMethodId: undefined,
+      paymentMethodName: 'Transferencia original',
+      paymentMethodType: 'transfer',
+      amount: 10000,
+    });
+    expect(h.paymentTransactions.rows.get(cash.id)).toMatchObject({
+      entryId: 'entry-split',
+      paymentMethodId: 'renamed-cash',
+      paymentMethodName: 'Caja original',
+      paymentMethodType: 'cash',
+      amount: 20000,
+    });
+  });
+
+  it('continúa desde el cursor que dejó una versión anterior sin borrar datos', async () => {
+    h.syncState.set(paymentKey, {
+      key: paymentKey,
+      lastSeq: 200,
+      lastSyncAt: LEFT_AT,
+    });
+    h.paymentTransactions.rows.set(
+      'existing',
+      paymentTransactionToLocal({
+        ...serverPayment(1),
+        id: 'existing',
+        cashSessionId: 'other-session',
+      }),
+    );
+    h.pullPaymentTransactionChanges
+      .mockResolvedValueOnce({ items: payments(201, 500), maxSeq: 700 })
+      .mockResolvedValueOnce({ items: payments(701, 1), maxSeq: 701 });
+    await syncService.pullPaymentTransactions();
+    expect(
+      h.pullPaymentTransactionChanges.mock.calls.map(
+        ([arg]) => arg.query?.afterSeq,
+      ),
+    ).toEqual([200, 700]);
+    expect(h.paymentTransactions.rows.has('existing')).toBe(true);
+    expect(h.paymentTransactions.rows.size).toBe(502);
+  });
+
+  it('reanuda desde la última página confirmada después de un corte de red', async () => {
+    h.pullPaymentTransactionChanges
+      .mockResolvedValueOnce({ items: payments(1, 500), maxSeq: 500 })
+      .mockRejectedValueOnce(new Error('network'));
+    await expect(syncService.pullPaymentTransactions()).rejects.toThrow(
+      'network',
+    );
+    expect(h.syncState.get(paymentKey)?.lastSeq).toBe(500);
+    h.pullPaymentTransactionChanges.mockResolvedValueOnce({
+      items: payments(501, 1),
+      maxSeq: 501,
+    });
+    await syncService.pullPaymentTransactions();
+    expect(h.paymentTransactions.rows.size).toBe(501);
+    expect(h.pullPaymentTransactionChanges).toHaveBeenLastCalledWith({
+      tenantId: TENANT,
+      bearer: TOKEN,
+      query: { afterSeq: 500, limit: 500 },
+    });
+  });
+
+  it('descarga más de una página de cajas y conserva notas pendientes offline', async () => {
+    h.cashSessions.rows.set(
+      'session-501',
+      cashSessionToLocal({
+        ...serverCashSession(501),
+        notes: 'Nota offline',
+      }),
+    );
+    queueOp('cashSession', 'session-501');
+    h.pullCashSessionChanges
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 500 }, (_, index) =>
+          serverCashSession(index + 1),
+        ),
+        maxSeq: 500,
+      })
+      .mockResolvedValueOnce({
+        items: [serverCashSession(501, { notes: 'Nota vieja', syncSeq: 502 })],
+        maxSeq: 502,
+      });
+    await syncService.pullCashSessions();
+    expect(h.cashSessions.rows.size).toBe(501);
+    expect(h.cashSessions.rows.get('session-501')?.notes).toBe('Nota offline');
+    expect(h.syncState.get(sessionKey)?.lastSeq).toBe(502);
+    expect(h.pendingOps).toHaveLength(1);
+  });
+
+  it('conserva correcciones de cobros pendientes y registros locales más nuevos', async () => {
+    const original = { ...serverPayment(1), amount: 8000, syncSeq: 8 };
+    h.paymentTransactions.rows.set(
+      original.id,
+      paymentTransactionToLocal(original),
+    );
+    const offline = { ...serverPayment(2), amount: 9000, syncSeq: 0 };
+    h.paymentTransactions.rows.set(
+      offline.id,
+      paymentTransactionToLocal(offline),
+    );
+    queueOp('entry', offline.entryId);
+    h.pullPaymentTransactionChanges.mockResolvedValueOnce({
+      items: [
+        serverPayment(1, { syncSeq: 7 }),
+        serverPayment(2, { syncSeq: 9 }),
+      ],
+      maxSeq: 9,
+    });
+    await syncService.pullPaymentTransactions();
+    expect(h.paymentTransactions.rows.get(original.id)?.amount).toBe(8000);
+    expect(h.paymentTransactions.rows.get(offline.id)?.amount).toBe(9000);
+    expect(h.pendingOps).toHaveLength(1);
+  });
+
+  it('sincroniza bajas lógicas sin volver a contarlas como recaudación', async () => {
+    h.pullCashSessionChanges.mockResolvedValueOnce({
+      items: [serverCashSession(1, { id: 'session-newest' })],
+      maxSeq: 1,
+    });
+    h.pullPaymentTransactionChanges.mockResolvedValueOnce({
+      items: [serverPayment(1), serverPayment(2, { deletedAt: LEFT_AT })],
+      maxSeq: 2,
+    });
+    await syncService.pullCashSessions();
+    await syncService.pullPaymentTransactions();
+    const restored = computeSummariesBySession(
+      [...h.cashSessions.rows.values()],
+      [...h.paymentTransactions.rows.values()],
+    ).get('session-newest');
+    expect(restored?.grandTotal).toBe(120);
+    expect(h.paymentTransactions.rows.get('payment-2')?.deletedAt).toBe(
+      LEFT_AT,
+    );
+  });
+
+  it('no entra en un bucle ni avanza el cursor si el servidor devuelve una página inválida', async () => {
+    h.pullPaymentTransactionChanges.mockResolvedValueOnce({
+      items: [serverPayment(1)],
+      maxSeq: 0,
+    });
+    await expect(syncService.pullPaymentTransactions()).rejects.toThrow(
+      'cursor',
+    );
+    expect(h.syncState.has(paymentKey)).toBe(false);
+    expect(h.paymentTransactions.rows.size).toBe(0);
+  });
+
+  it('no mezcla estacionamientos si cambia la sesión durante una descarga', async () => {
+    h.pullPaymentTransactionChanges.mockImplementationOnce(() => {
+      syncService.setCredentials('other-tenant', TOKEN);
+      return Promise.resolve({ items: [serverPayment(1)], maxSeq: 1 });
+    });
+    await syncService.pullPaymentTransactions();
+    expect(h.paymentTransactions.rows.size).toBe(0);
+    expect(h.syncState.has(paymentKey)).toBe(false);
+  });
+
+  it('la sincronización de fondo también incluye cajas y cobros', async () => {
+    const methods = [
+      'pullRates',
+      'pullEntries',
+      'pullCashSessions',
+      'pullPaymentTransactions',
+      'pullLprIgnoredPlates',
+      'pullClients',
+      'pullPlateProfiles',
+    ] as const;
+    const spies = methods.map((method) =>
+      vi.spyOn(syncService, method).mockResolvedValue(undefined),
+    );
+    try {
+      await syncService.pullOperationalChanges();
+      for (const spy of spies) expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
 });
 
 describe('sincronización de Lista blanca', () => {

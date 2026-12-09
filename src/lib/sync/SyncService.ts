@@ -121,6 +121,11 @@ import {
 const ENTRY_PAGE_SIZE = 500;
 const ENTRY_MAX_PAGES = 20;
 
+// A new PC must catch up all financial history in one sync, not 200 payments
+// per manual click. The guard fails explicitly so an incomplete pull is not a success.
+const CASH_HISTORY_PAGE_SIZE = 500;
+const CASH_HISTORY_MAX_PAGES = 1000;
+
 /** Facturas por página del feed; se pagina hasta alcanzar el `maxSeq`. */
 const INVOICE_PAGE_SIZE = 500;
 /** Tope de páginas por sync: lo que falte entra en la próxima vuelta. */
@@ -933,18 +938,33 @@ class SyncService {
 
   async pullCashSessions(): Promise<void> {
     if (!this.tenantId || !this.accessToken) return;
-
-    const stateKey = `cashSessions:${this.tenantId}`;
+    const tenantId = this.tenantId;
+    const bearer = this.accessToken;
+    const stateKey = `cashSessions:${tenantId}`;
     const state = await localDb.syncState.get(stateKey);
-    const afterSeq = state?.lastSeq ?? 0;
-
-    const response = await pullCashSessionChanges({
-      tenantId: this.tenantId,
-      bearer: this.accessToken,
-      query: { afterSeq },
-    });
-
-    if (response.items.length > 0) {
+    let afterSeq = state?.lastSeq ?? 0;
+    for (let page = 0; page < CASH_HISTORY_MAX_PAGES; page++) {
+      if (this.tenantId !== tenantId) return;
+      const response = await pullCashSessionChanges({
+        tenantId,
+        bearer,
+        query: { afterSeq, limit: CASH_HISTORY_PAGE_SIZE },
+      });
+      if (this.tenantId !== tenantId) return;
+      if (response.items.length === 0) {
+        await localDb.syncState.put({
+          key: stateKey,
+          lastSeq: afterSeq,
+          lastSyncAt: new Date().toISOString(),
+        });
+        return;
+      }
+      if (
+        !Number.isSafeInteger(response.maxSeq) ||
+        response.maxSeq <= afterSeq
+      ) {
+        throw new Error('Cash session sync cursor did not advance.');
+      }
       const incoming = await this.dropLocallyDirty(
         'cashSession',
         response.items.map(cashSessionToLocal),
@@ -958,43 +978,68 @@ class SyncService {
           // El cursor avanza igual: lo que salteamos tiene un cambio local
           // pendiente, y cuando ese push salga el servidor devuelve la fila
           // buena y la escribimos ahí mismo.
-          await localDb.cashSessions.bulkPut(incoming);
+          const existing = await localDb.cashSessions.bulkGet(
+            incoming.map((row) => row.id),
+          );
+          await localDb.cashSessions.bulkPut(
+            incoming.filter(
+              (row, index) =>
+                !existing[index] || row.syncSeq > existing[index].syncSeq,
+            ),
+          );
+          const currentState = await localDb.syncState.get(stateKey);
           await localDb.syncState.put({
             key: stateKey,
-            lastSeq: response.maxSeq,
+            lastSeq: Math.max(currentState?.lastSeq ?? 0, response.maxSeq),
             lastSyncAt: new Date().toISOString(),
           });
         },
       );
-    } else {
-      await localDb.syncState.put({
-        key: stateKey,
-        lastSeq: afterSeq,
-        lastSyncAt: new Date().toISOString(),
-      });
+      if (response.items.length < CASH_HISTORY_PAGE_SIZE) return;
+      afterSeq = response.maxSeq;
     }
+    throw new Error('Cash session history is incomplete; sync must continue.');
   }
 
   async pullPaymentTransactions(): Promise<void> {
     if (!this.tenantId || !this.accessToken) return;
-
-    const stateKey = `paymentTransactions:${this.tenantId}`;
+    const tenantId = this.tenantId;
+    const bearer = this.accessToken;
+    const stateKey = `paymentTransactions:${tenantId}`;
     const state = await localDb.syncState.get(stateKey);
-    const afterSeq = state?.lastSeq ?? 0;
-
-    const response = await pullPaymentTransactionChanges({
-      tenantId: this.tenantId,
-      bearer: this.accessToken,
-      query: { afterSeq },
-    });
-
-    if (response.items.length > 0) {
+    let afterSeq = state?.lastSeq ?? 0;
+    for (let page = 0; page < CASH_HISTORY_MAX_PAGES; page++) {
+      if (this.tenantId !== tenantId) return;
+      const response = await pullPaymentTransactionChanges({
+        tenantId,
+        bearer,
+        query: { afterSeq, limit: CASH_HISTORY_PAGE_SIZE },
+      });
+      if (this.tenantId !== tenantId) return;
+      if (response.items.length === 0) {
+        await localDb.syncState.put({
+          key: stateKey,
+          lastSeq: afterSeq,
+          lastSyncAt: new Date().toISOString(),
+        });
+        return;
+      }
+      if (
+        !Number.isSafeInteger(response.maxSeq) ||
+        response.maxSeq <= afterSeq
+      ) {
+        throw new Error('Payment transaction sync cursor did not advance.');
+      }
+      // Payment changes are queued through their entry, not as separate ops.
+      const dirtyEntries = await this.dirtyIds('entry');
       await localDb.transaction(
         'rw',
         localDb.paymentTransactions,
         localDb.syncState,
         async () => {
-          const incoming = response.items.map(paymentTransactionToLocal);
+          const incoming = response.items
+            .filter((row) => !dirtyEntries.has(row.entryId))
+            .map(paymentTransactionToLocal);
           const existing = await localDb.paymentTransactions.bulkGet(
             incoming.map((tx) => tx.id),
           );
@@ -1012,13 +1057,10 @@ class SyncService {
           });
         },
       );
-    } else {
-      await localDb.syncState.put({
-        key: stateKey,
-        lastSeq: afterSeq,
-        lastSyncAt: new Date().toISOString(),
-      });
+      if (response.items.length < CASH_HISTORY_PAGE_SIZE) return;
+      afterSeq = response.maxSeq;
     }
+    throw new Error('Payment history is incomplete; sync must continue.');
   }
 
   /**
@@ -1943,6 +1985,8 @@ class SyncService {
   async pullOperationalChanges(): Promise<void> {
     await this.pullRates();
     await this.pullEntries();
+    await this.pullCashSessions();
+    await this.pullPaymentTransactions();
     await this.pullLprIgnoredPlates();
     await this.pullClients();
     await this.pullPlateProfiles();
