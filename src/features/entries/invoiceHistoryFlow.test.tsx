@@ -3,7 +3,11 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ExcelJS from 'exceljs';
-import type { LocalEntry, LocalInvoice } from '../../lib/db/localDb';
+import type {
+  LocalEntry,
+  LocalInvoice,
+  LocalPaymentTransaction,
+} from '../../lib/db/localDb';
 import type { CloseEntryDto } from '../../lib/api/entries';
 import { localDb } from '../../lib/db/localDb';
 import { ExitModal } from './ExitModal';
@@ -350,6 +354,94 @@ afterEach(async () => {
   else Reflect.deleteProperty(window, 'parkitDesktop');
   localStorage.clear();
   vi.useRealTimers();
+});
+
+describe('recuperacion de medios de pago en otro equipo', () => {
+  const payment: LocalPaymentTransaction = {
+    id: 'restored-payment',
+    tenantId: 'tenant',
+    entryId: entry.id,
+    cashSessionId: 'cash',
+    paymentMethodId: 'method',
+    paymentMethodName: 'Transferencia original',
+    paymentMethodType: 'transfer',
+    amount: 30000,
+    version: 1,
+    syncSeq: 501,
+    updatedAt: leftAt,
+  };
+
+  it.each(['renombrado', 'eliminado'])(
+    'actualiza la fila al recuperar el cobro aunque el medio este %s',
+    async (state) => {
+      mock.tables.get('entries')!.set(entry.id, {
+        ...entry,
+        leftAt,
+        amountPaid: '30000',
+      });
+      if (state === 'eliminado') {
+        mock.tables.get('paymentMethods')!.clear();
+      } else {
+        mock.tables.get('paymentMethods')!.get('method')!.name = 'Nombre nuevo';
+      }
+      await render();
+      const row = historyRow();
+      expect(row.textContent).toContain('30.000');
+      expect(row.textContent).toContain('Sin medio');
+
+      await act(() => localDb.paymentTransactions.bulkPut([payment]));
+
+      expect(historyRow()).toBe(row);
+      expect(row.textContent).toContain('30.000');
+      expect(row.textContent).toContain('Transferencia original');
+      expect(row.textContent).not.toContain('Sin medio');
+      expect(row.textContent).not.toContain('Nombre nuevo');
+    },
+  );
+
+  it('recupera pagos divididos sin sumar bajas ni cobros de otro estacionamiento', async () => {
+    mock.tables.get('entries')!.set(entry.id, {
+      ...entry,
+      leftAt,
+      amountPaid: '30000',
+    });
+    mock.tables.get('paymentMethods')!.clear();
+    await render();
+    await act(() =>
+      localDb.paymentTransactions.bulkPut([
+        { ...payment, amount: 10000 },
+        {
+          ...payment,
+          id: 'restored-cash',
+          paymentMethodId: undefined,
+          paymentMethodName: 'Efectivo',
+          paymentMethodType: 'cash',
+          amount: 20000,
+          syncSeq: 502,
+        },
+        {
+          ...payment,
+          id: 'replaced-payment',
+          paymentMethodName: 'Cobro anulado',
+          deletedAt: leftAt,
+        },
+        {
+          ...payment,
+          id: 'other-tenant-payment',
+          tenantId: 'other-tenant',
+          paymentMethodName: 'Otro estacionamiento',
+        },
+      ]),
+    );
+
+    const summary = historyRow().querySelector('.entry-payment-summary')!;
+    expect(summary.textContent).toContain('30.000');
+    expect(summary.textContent).toContain('Transferencia original + Efectivo');
+    expect(summary.textContent).not.toContain('Cobro anulado');
+    expect(summary.textContent).not.toContain('Otro estacionamiento');
+    expect(summary.getAttribute('title')).toContain('10.000');
+    expect(summary.getAttribute('title')).toContain('20.000');
+  });
 });
 
 describe('historial reactivo al facturar desde cualquier panel', () => {
