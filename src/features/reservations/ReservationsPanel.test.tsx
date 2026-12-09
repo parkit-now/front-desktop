@@ -76,16 +76,6 @@ function reservation(
   };
 }
 
-const pending = reservation();
-const confirmed = reservation({
-  id: 'r-conf',
-  code: 'R-CONF01',
-  status: 'confirmed',
-  vehiclePlate: 'CO123NF',
-  approvalDeadlineAt: null,
-  entryAt: inMinutes(30),
-});
-
 function Board() {
   const feed = useReservationsFeed({
     tenantId: 'tenant',
@@ -107,10 +97,24 @@ async function openPending() {
 
 describe('ReservationsPanel', () => {
   let board: OwnerReservationDto[];
+  let pending: OwnerReservationDto;
+  let confirmed: OwnerReservationDto;
 
   beforeEach(() => {
+    // Noon in Argentina keeps relative fixtures on the same calendar day.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-08T15:00:00Z'));
     vi.clearAllMocks();
     network.isOnline = true;
+    pending = reservation();
+    confirmed = reservation({
+      id: 'r-conf',
+      code: 'R-CONF01',
+      status: 'confirmed',
+      vehiclePlate: 'CO123NF',
+      approvalDeadlineAt: null,
+      entryAt: inMinutes(30),
+    });
     board = [pending, confirmed];
     api.listAllReservations.mockImplementation(
       ({ status }: { status?: string }) =>
@@ -130,7 +134,11 @@ describe('ReservationsPanel', () => {
   });
 
   afterEach(async () => {
-    await cleanup();
+    try {
+      await cleanup();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('trae las reservas del servidor y abre en las pendientes', async () => {
@@ -213,6 +221,26 @@ describe('ReservationsPanel', () => {
     await waitForText('CO123NF');
     await click(/^Próximas/);
     expect(pageText()).toContain('No hay reservas próximas');
+  });
+
+  it('muestra en proximas una reserva que cruza la medianoche de Argentina', async () => {
+    vi.setSystemTime(new Date('2026-12-09T02:34:00Z'));
+    board = [
+      reservation(),
+      {
+        ...confirmed,
+        entryAt: inMinutes(30),
+        exitAt: inMinutes(150),
+      },
+    ];
+    await mount(<Board />);
+    await openPending();
+
+    await click(/^Hoy/);
+    expect(pageText()).toContain('No hay reservas para hoy');
+    expect(pageText()).not.toContain('CO123NF');
+    await click(/^Próximas/);
+    await waitForText('CO123NF');
   });
 
   it('sin conexión no acepta y explica por qué', async () => {
