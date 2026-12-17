@@ -6,6 +6,7 @@ const client = (input: Partial<LocalClient>): LocalClient => ({
   id: 'one',
   tenantId: 'tenant',
   plates: ['IAG574'],
+  plateLinks: [],
   cuit: '20427205208',
   name: 'Ian',
   email: 'ian@example.com',

@@ -119,6 +119,7 @@ describe('buildPlateCandidates', () => {
       email: null,
       phone: null,
       plates: [],
+      plateLinks: [],
       deletedAt: null,
       version: 1,
       syncSeq: 1,

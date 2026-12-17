@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -42,6 +43,12 @@ export interface SuggestionListProps<T> {
   onSelect: (item: T) => void;
   onHighlight?: (index: number) => void;
   ariaLabel?: string;
+  /**
+   * Agrupa los ítems: cuando cambia el grupo entre un ítem y el siguiente se
+   * dibuja su título (y, desde el segundo, una división). Los ítems tienen que
+   * venir ya ordenados por grupo.
+   */
+  getGroup?: (item: T) => string;
 }
 
 const GUTTER = 12;
@@ -67,6 +74,7 @@ export function SuggestionList<T>({
   onSelect,
   onHighlight,
   ariaLabel,
+  getGroup,
 }: SuggestionListProps<T>) {
   const [style, setStyle] = useState<CSSProperties | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -131,10 +139,13 @@ export function SuggestionList<T>({
   }, [visible, items.length]);
 
   useEffect(() => {
-    if (!visible) return;
-    const item = listRef.current?.children[highlightedIndex];
-    if (item instanceof HTMLElement) item.scrollIntoView({ block: 'nearest' });
-  }, [highlightedIndex, visible]);
+    if (!visible || highlightedIndex < 0) return;
+    // Por id y no por posición: los títulos de grupo también son hijos.
+    const item = document.getElementById(
+      suggestionOptionId(id, highlightedIndex),
+    );
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIndex, visible, id]);
 
   if (!visible || !style) return null;
 
@@ -151,32 +162,45 @@ export function SuggestionList<T>({
       {items.map((item, index) => {
         const highlighted = index === highlightedIndex;
         const disabled = isDisabled?.(item) ?? false;
+        const group = getGroup?.(item);
+        const startsGroup =
+          group !== undefined &&
+          (index === 0 || getGroup?.(items[index - 1]) !== group);
         return (
-          <li
-            key={getKey(item, index)}
-            id={suggestionOptionId(id, index)}
-            role="option"
-            aria-selected={highlighted}
-            aria-disabled={disabled || undefined}
-            className={[
-              'vehicle-suggestion',
-              itemClassName?.(item) ?? 'vehicle-suggestion--model',
-              highlighted ? 'vehicle-suggestion--highlighted' : '',
-              disabled ? 'vehicle-suggestion--disabled' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onMouseEnter={() => {
-              if (!disabled) onHighlight?.(index);
-            }}
-            onMouseDown={(event) => {
-              // Que el input no pierda el foco antes del click.
-              event.preventDefault();
-              if (!disabled) onSelect(item);
-            }}
-          >
-            {renderItem(item, { highlighted })}
-          </li>
+          <Fragment key={getKey(item, index)}>
+            {startsGroup ? (
+              <li
+                role="presentation"
+                className={`suggestion-group${index > 0 ? ' suggestion-group--divided' : ''}`}
+              >
+                {group}
+              </li>
+            ) : null}
+            <li
+              id={suggestionOptionId(id, index)}
+              role="option"
+              aria-selected={highlighted}
+              aria-disabled={disabled || undefined}
+              className={[
+                'vehicle-suggestion',
+                itemClassName?.(item) ?? 'vehicle-suggestion--model',
+                highlighted ? 'vehicle-suggestion--highlighted' : '',
+                disabled ? 'vehicle-suggestion--disabled' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onMouseEnter={() => {
+                if (!disabled) onHighlight?.(index);
+              }}
+              onMouseDown={(event) => {
+                // Que el input no pierda el foco antes del click.
+                event.preventDefault();
+                if (!disabled) onSelect(item);
+              }}
+            >
+              {renderItem(item, { highlighted })}
+            </li>
+          </Fragment>
         );
       })}
     </ul>,

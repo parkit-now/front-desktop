@@ -73,7 +73,7 @@ describe('diálogo de clientes', () => {
     expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(tabs()[1]);
     expect(container.textContent).toContain('Agregar vehículo');
-    expect(container.textContent).not.toContain('Agregar cliente');
+    expect(container.textContent).not.toContain('Agregar patente');
     tabs()[0].focus();
     act(() => {
       tabs()[0].dispatchEvent(
@@ -88,7 +88,7 @@ describe('diálogo de clientes', () => {
     });
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(tabs()[0]);
-    expect(container.textContent).toContain('Agregar cliente');
+    expect(container.textContent).toContain('Agregar patente');
   });
   it('mantiene las pestañas y el alta sin repetir el título en ambas vistas', () => {
     for (const label of ['Vehículos', 'Facturación']) {
@@ -105,14 +105,14 @@ describe('diálogo de clientes', () => {
       expect(
         header.querySelector('.dt-card-header-right')?.textContent,
       ).toContain(
-        label === 'Vehículos' ? 'Agregar vehículo' : 'Agregar cliente',
+        label === 'Vehículos' ? 'Agregar vehículo' : 'Agregar patente',
       );
     }
   });
   it('cierra con el fondo o con la cruz, sin botón Cancelar', () => {
     const open = () =>
       Array.from(container.querySelectorAll('button')).find(
-        (button) => button.textContent?.trim() === 'Agregar cliente',
+        (button) => button.textContent?.trim() === 'Agregar patente',
       )!;
 
     act(() => open().click());

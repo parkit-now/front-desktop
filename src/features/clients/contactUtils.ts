@@ -1,16 +1,21 @@
 import type { LocalClient } from '../../lib/db/localDb';
-import { normalizeClientPlate } from './clientUtils';
+import { clientsForPlate } from './plateClients';
 
+/**
+ * El cliente cuyo contacto se muestra al cobrar: el del CUIT facturado o, a
+ * consumidor final, el que se factura por defecto en esa patente (el último
+ * facturado: una patente puede tener varios clientes).
+ */
 export function clientForInvoice(
   rows: LocalClient[],
   plate: string,
   receiverCuit?: string | null,
 ): LocalClient | null {
-  const active = rows.filter((row) => !row.deletedAt);
   if (receiverCuit)
-    return active.find((row) => row.cuit === receiverCuit) ?? null;
-  const normalized = normalizeClientPlate(plate);
-  return active.find((row) => row.plates.includes(normalized)) ?? null;
+    return (
+      rows.find((row) => !row.deletedAt && row.cuit === receiverCuit) ?? null
+    );
+  return clientsForPlate(rows, plate)[0] ?? null;
 }
 
 export function whatsappUrl(phone: string | null): string | null {

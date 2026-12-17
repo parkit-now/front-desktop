@@ -53,6 +53,14 @@ Escala base: `8, 12, 16, 24`.
 - Mostrar identificador del usuario (`email` o `id`) en una pill.
 - Mostrar accion de `Cerrar sesion` con estilo consistente.
 
+## Listas de sugerencias (desplegables)
+
+- Una sola lista para todos los autocompletados (patentes, CUIT, perfiles): flota bajo el campo y se abre hacia arriba si abajo no entra.
+- Superficie `#ffffff`, borde neutro `#d0d9e6`, radio de tarjeta y sombra suave. Cada opcion es una fila compacta; la resaltada (teclado o mouse) usa el azul suave de la marca.
+- Teclado: flechas para moverse, `Enter` para elegir, `Escape` cierra la lista sin cerrar el dialogo que la contiene.
+- **Encabezado de grupo**: cuando las opciones vienen de origenes distintos (por ejemplo, "Clientes de esta patente" y "Otros CUIT facturados"), cada grupo lleva un titulo no seleccionable: 11px, peso 700, mayusculas con `letter-spacing: 0.05em`, color de texto secundario `#475467`. Desde el segundo grupo, el titulo suma arriba una linea divisoria del borde neutro.
+- Fila de CUIT: nombre a la izquierda (se corta con `...`) y el CUIT formateado `20-12345678-9` a la derecha, mas chico, en gris y con numeros tabulares.
+
 ## Regla para agentes IA
 
 1. Antes de proponer estilos nuevos, revisar este archivo.

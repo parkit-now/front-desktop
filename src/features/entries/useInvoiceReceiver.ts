@@ -9,7 +9,10 @@ import {
 } from '../../lib/api/arca';
 import { translateApiError } from '../../lib/api/translate';
 import { localDb } from '../../lib/db/localDb';
-import { clientForInvoice } from '../clients/contactUtils';
+import {
+  clientsForPlate,
+  defaultInvoiceReceiver,
+} from '../clients/plateClients';
 import {
   isReceiverReady,
   isValidCuit,
@@ -184,11 +187,13 @@ export function useInvoiceReceiver(input: {
     if (!normalizedPlate) return;
     if (userEditedRef.current || sourceRef.current || frozenRef.current) return;
 
-    const matchedClient = clientForInvoice(clients, normalizedPlate);
-    if (matchedClient) {
-      if (matchedClient.cuit && isValidCuit(matchedClient.cuit)) {
+    // Una patente puede tener varios clientes (un auto compartido): se
+    // propone el último al que se le facturó esa patente.
+    const byDefault = defaultInvoiceReceiver(clients, normalizedPlate);
+    if (byDefault.kind !== 'unknown') {
+      if (byDefault.kind === 'client' && byDefault.client.cuit) {
         setChoiceState('cuit');
-        setCuit(matchedClient.cuit);
+        setCuit(byDefault.client.cuit);
       } else {
         setChoiceState('final');
         setCuit('');
@@ -335,6 +340,11 @@ export function useInvoiceReceiver(input: {
         !userEdited,
       suggestions,
       /**
+       * Los clientes de la patente (un auto compartido tiene varios), el
+       * último facturado primero. Van arriba en las sugerencias de CUIT.
+       */
+      plateClients: plate && clients ? clientsForPlate(clients, plate) : [],
+      /**
        * El error aparece al salir del campo o con los 11 dígitos, nunca con
        * el campo vacío: ahí alcanza con la ayuda y el botón deshabilitado.
        */
@@ -352,6 +362,8 @@ export function useInvoiceReceiver(input: {
     cuit,
     lookup,
     suggestions,
+    plate,
+    clients,
     digits,
     touched,
     lookupKey,
