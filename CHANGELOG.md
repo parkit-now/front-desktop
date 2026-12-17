@@ -1,3 +1,16 @@
+# [1.32.0](https://github.com/parkit-now/front-desktop/compare/v1.31.0...v1.32.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ingresos:** elegir otra patente sugerida reemplaza el vehículo anterior ([e215b06](https://github.com/parkit-now/front-desktop/commit/e215b064c88478ae0ecbd887fb08029d3d96bfab))
+
+
+### Features
+
+* **desktop:** facturar por defecto al último CUIT de la patente ([7cefc8f](https://github.com/parkit-now/front-desktop/commit/7cefc8fc3998666b7684c535f166af516bd1636e))
+* **desktop:** mostrar los clientes agrupados por patente ([4a8d79d](https://github.com/parkit-now/front-desktop/commit/4a8d79d155423697f534ec0550d7b7a6b58167c6))
+
 # [1.31.0](https://github.com/parkit-now/front-desktop/compare/v1.30.2...v1.31.0) (2026-12-17)
 
 
