@@ -110,7 +110,13 @@ export function AutoEntryCard({
         tenantId={tenantId}
         accessToken={accessToken}
         variant="auto"
-        initialPlate={needsManualPlate ? '' : detection.normalizedText}
+        // Con lectura dudosa se precarga lo leído igual: es el punto de partida
+        // para las sugerencias de patentes conocidas. El aviso «Verificar
+        // patente» sigue, y la ficha de esa patente no se completa sola.
+        initialPlate={
+          needsManualPlate ? displayPlate : detection.normalizedText
+        }
+        initialPlateNeedsReview={needsManualPlate}
         parkingName={parkingName}
         parkingAddress={parkingAddress}
         parkingCuit={parkingCuit}
