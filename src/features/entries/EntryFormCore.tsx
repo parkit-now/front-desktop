@@ -44,6 +44,9 @@ import {
   plateProfileKey,
   resolvePlateProfile,
 } from '../clients/plateProfiles';
+import { normalizeClientPlate } from '../clients/clientUtils';
+import { PlateField } from './PlateField';
+import { hasPlateWildcards, parsePlateQuery } from './plateSuggestions';
 
 export type EntryFormVariant = 'manual' | 'auto';
 
@@ -66,11 +69,31 @@ export type ManualEntryDraft = {
 
 const ACTIVE_ENTRY_MESSAGE = 'El vehículo ya tiene un ingreso activo.';
 
+/**
+ * Error de formato de la patente, o `''`. Los comodines (`?`, `*`) sirven para
+ * buscar sugerencias, pero no se puede registrar una patente incompleta.
+ */
+export function plateFormatError(plate: string): string {
+  if (hasPlateWildcards(plate)) {
+    return 'Completá la patente o elegí una sugerencia';
+  }
+  const normalized = normalizeClientPlate(plate);
+  if (normalized.length < 3) return 'Mínimo 3 caracteres';
+  if (normalized.length > 7) return 'Máximo 7 caracteres';
+  return '';
+}
+
 interface Props {
   tenantId: string;
   accessToken: string;
   /** Pre-fill the plate field (auto-detected entries). */
   initialPlate?: string;
+  /**
+   * La lectura de la cámara es dudosa: `initialPlate` es parcial y puede estar
+   * mal. Se precarga para buscar sugerencias, pero NO se completa sola la ficha
+   * de esa patente: una lectura errada llenaría los datos de otro auto.
+   */
+  initialPlateNeedsReview?: boolean;
   /** 'manual' = full card with autofocus + reset-and-refocus on submit.
    *  'auto' = compact card; on submit it notifies onRegistered instead. */
   variant?: EntryFormVariant;
@@ -123,6 +146,7 @@ export function EntryFormCore({
   tenantId,
   accessToken,
   initialPlate,
+  initialPlateNeedsReview = false,
   variant = 'manual',
   headerSlot,
   extraActions,
@@ -140,7 +164,7 @@ export function EntryFormCore({
   // Field values
   const manualDraft = variant === 'manual' ? initialDraft : null;
   const [plate, setPlate] = useState(
-    () => manualDraft?.plate ?? (initialPlate ?? '').toUpperCase(),
+    () => manualDraft?.plate ?? parsePlateQuery(initialPlate ?? '').slice(0, 7),
   );
   const [brand, setBrand] = useState(() => manualDraft?.brand ?? '');
   const [model, setModel] = useState(() => manualDraft?.model ?? '');
@@ -183,7 +207,7 @@ export function EntryFormCore({
       tenantId,
       accessToken,
       plate,
-      enabled: isOnline && !plateHasActiveEntry,
+      enabled: isOnline && !plateHasActiveEntry && !hasPlateWildcards(plate),
     });
 
   // Double-Enter confirmation state
@@ -353,8 +377,10 @@ export function EntryFormCore({
   // Remembered data is independent of history. Resolve every option against
   // today's catalog and never overwrite input typed while Dexie was reading.
   const prefillFromPlate = useCallback(async () => {
-    const normalized = plate.trim().toUpperCase();
-    if (!normalized || plateResolved.current) return;
+    const normalized = normalizeClientPlate(plate);
+    // Con comodines es una búsqueda, no una patente: `AE?12` no es `AE12`.
+    if (!normalized || hasPlateWildcards(plate) || plateResolved.current)
+      return;
     if (
       activeRates === undefined ||
       vehicleTypes === undefined ||
@@ -368,7 +394,7 @@ export function EntryFormCore({
     const latest = prefillContext.current;
     if (
       latest.tenantId !== tenantId ||
-      latest.plate.trim().toUpperCase() !== normalized
+      normalizeClientPlate(latest.plate) !== normalized
     )
       return;
     const resolved = resolvePlateProfile(profile, {
@@ -427,6 +453,7 @@ export function EntryFormCore({
     if (variant !== 'auto' || didAutoPrefill.current) return;
     if (
       !initialPlate ||
+      initialPlateNeedsReview ||
       activeRates === undefined ||
       vehicleTypes === undefined ||
       catalogVehicles === undefined
@@ -437,6 +464,7 @@ export function EntryFormCore({
   }, [
     variant,
     initialPlate,
+    initialPlateNeedsReview,
     activeRates,
     vehicleTypes,
     catalogVehicles,
@@ -444,8 +472,8 @@ export function EntryFormCore({
   ]);
 
   const checkActivePlate = useCallback(async () => {
-    const normalized = plate.trim().toUpperCase();
-    if (!normalized) {
+    const normalized = normalizeClientPlate(plate);
+    if (!normalized || hasPlateWildcards(plate)) {
       setPlateHasActiveEntry(false);
       return;
     }
@@ -464,6 +492,26 @@ export function EntryFormCore({
     void prefillFromPlate();
     void checkActivePlate();
   }
+
+  // Elegir una patente sugerida: se escribe, y con el render ya hecho (el
+  // prefill lee la patente del closure) se completa la ficha y se pasa a
+  // vehículo, igual que con Enter.
+  const pickedPlateRef = useRef<string | null>(null);
+  function handlePickPlate(picked: string): void {
+    pickedPlateRef.current = picked;
+    setPlate(picked);
+    setPlateError('');
+    setPlateHasActiveEntry(false);
+    resetConfirm();
+  }
+  useEffect(() => {
+    if (pickedPlateRef.current === null || pickedPlateRef.current !== plate)
+      return;
+    pickedPlateRef.current = null;
+    void prefillFromPlate();
+    void checkActivePlate();
+    requestAnimationFrame(() => vehicleInputRef.current?.focus());
+  }, [plate, prefillFromPlate, checkActivePlate]);
 
   // 0 = prefix match, 1 = word-boundary match, 2 = contains match
   const scoreMatch = useCallback((name: string, q: string): number => {
@@ -731,9 +779,9 @@ export function EntryFormCore({
   function handlePlateKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    const norm = plate.trim().toUpperCase();
-    if (norm.length < 3) {
-      setPlateError('Mínimo 3 caracteres');
+    const formatError = plateFormatError(plate);
+    if (formatError) {
+      setPlateError(formatError);
       return;
     }
     setPlateError('');
@@ -816,12 +864,9 @@ export function EntryFormCore({
 
   function validateAll(): boolean {
     let ok = true;
-    const norm = plate.trim().toUpperCase();
-    if (norm.length < 3) {
-      setPlateError('Mínimo 3 caracteres');
-      ok = false;
-    } else if (norm.length > 7) {
-      setPlateError('Máximo 7 caracteres');
+    const formatError = plateFormatError(plate);
+    if (formatError) {
+      setPlateError(formatError);
       ok = false;
     } else if (plateHasActiveEntry) {
       setPlateError(ACTIVE_ENTRY_MESSAGE);
@@ -859,8 +904,7 @@ export function EntryFormCore({
       ok = false;
     }
     if (!ok) {
-      if (norm.length < 3 || norm.length > 7 || plateHasActiveEntry)
-        plateRef.current?.focus();
+      if (formatError || plateHasActiveEntry) plateRef.current?.focus();
       else if (!vehicleInput.trim() || (hasCatalogMatches && !vehicleSelected))
         vehicleInputRef.current?.focus();
       else if (typeError || (vehicleInput.trim() && !vehicleTypeId))
@@ -874,8 +918,7 @@ export function EntryFormCore({
   // aria-disabled conserva el aspecto bloqueado sin impedir que un intento
   // active validateAll. El disabled nativo queda reservado al guardado.
   const canSubmit =
-    plate.trim().length >= 3 &&
-    plate.trim().length <= 7 &&
+    !plateFormatError(plate) &&
     !plateHasActiveEntry &&
     vehicleInput.trim().length > 0 &&
     (vehicleSelected || (!catalogIsEmpty && !hasCatalogMatches)) &&
@@ -936,7 +979,7 @@ export function EntryFormCore({
   }
 
   async function submitEntry({ print }: { print: boolean }): Promise<void> {
-    const normalizedPlate = plate.trim().toUpperCase();
+    const normalizedPlate = normalizeClientPlate(plate);
 
     const stillActive = await localDb.entries
       .where('tenantId')
@@ -1176,22 +1219,20 @@ export function EntryFormCore({
 
       <div className="entry-form-fields auth-form">
         <div className="form-field">
-          <input
-            ref={plateRef}
-            type="text"
-            placeholder="Patente (ej. ABC123)"
+          <PlateField
+            tenantId={tenantId}
+            inputRef={plateRef}
             value={plate}
-            onChange={(e) => {
-              setPlate(e.target.value.toUpperCase());
+            onValueChange={(value) => {
+              setPlate(value);
               setPlateError('');
               setPlateHasActiveEntry(false);
               resetConfirm();
             }}
+            onPick={handlePickPlate}
             onBlur={handlePlateBlur}
             onKeyDown={handlePlateKeyDown}
-            className={`entry-form-plate${plateError ? ' input-error' : ''}`}
-            aria-invalid={!!plateError}
-            maxLength={7}
+            invalid={!!plateError}
             autoFocus={variant === 'manual'}
           />
           {plateError && <p className="field-error">{plateError}</p>}
