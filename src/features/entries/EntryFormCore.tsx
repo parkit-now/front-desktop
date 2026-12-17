@@ -376,76 +376,124 @@ export function EntryFormCore({
   };
   // Remembered data is independent of history. Resolve every option against
   // today's catalog and never overwrite input typed while Dexie was reading.
-  const prefillFromPlate = useCallback(async () => {
-    const normalized = normalizeClientPlate(plate);
-    // Con comodines es una búsqueda, no una patente: `AE?12` no es `AE12`.
-    if (!normalized || hasPlateWildcards(plate) || plateResolved.current)
-      return;
-    if (
-      activeRates === undefined ||
-      vehicleTypes === undefined ||
-      catalogVehicles === undefined
-    )
-      return;
+  // Lo último que escribió el prefill en cada campo. Al elegir otra patente
+  // de la lista se vacía lo que vino de la anterior y la ficha nueva no trae;
+  // lo que el operador tipeó a mano no coincide y se respeta.
+  const autofilledRef = useRef<{
+    vehicleInput?: string;
+    color?: string;
+    rateId?: string;
+    vehicleTypeId?: string;
+  }>({});
 
-    const profile = await localDb.plateProfiles.get(
-      plateProfileKey(tenantId, normalized),
-    );
-    const latest = prefillContext.current;
-    if (
-      latest.tenantId !== tenantId ||
-      normalizeClientPlate(latest.plate) !== normalized
-    )
-      return;
-    const resolved = resolvePlateProfile(profile, {
-      vehicles: catalogVehicles ?? [],
-      types: vehicleTypes ?? [],
-      rates: activeRates ?? [],
-    });
-    if (profile && !profile.deletedAt) {
-      if (!latest.color && resolved.color) {
+  /**
+   * Completa el formulario con la ficha de la patente. Por defecto sólo llena
+   * campos vacíos; con `replace` (elegir una patente sugerida) los datos de la
+   * ficha pisan a los que ya había: elegir otro auto de la lista cambia el
+   * vehículo entero.
+   */
+  const prefillFromPlate = useCallback(
+    async ({ replace = false }: { replace?: boolean } = {}) => {
+      const normalized = normalizeClientPlate(plate);
+      // Con comodines es una búsqueda, no una patente: `AE?12` no es `AE12`.
+      if (!normalized || hasPlateWildcards(plate) || plateResolved.current)
+        return;
+      if (
+        activeRates === undefined ||
+        vehicleTypes === undefined ||
+        catalogVehicles === undefined
+      )
+        return;
+
+      const profile = await localDb.plateProfiles.get(
+        plateProfileKey(tenantId, normalized),
+      );
+      const latest = prefillContext.current;
+      if (
+        latest.tenantId !== tenantId ||
+        normalizeClientPlate(latest.plate) !== normalized
+      )
+        return;
+      const usable = profile && !profile.deletedAt;
+      const resolved = resolvePlateProfile(usable ? profile : undefined, {
+        vehicles: catalogVehicles ?? [],
+        types: vehicleTypes ?? [],
+        rates: activeRates ?? [],
+      });
+      const filled = autofilledRef.current;
+      const next: typeof filled = replace ? {} : { ...filled };
+      // Con `replace`, lo que no trae la ficha nueva se vacía sólo si lo había
+      // puesto el prefill anterior y nadie lo tocó.
+      const stale = (key: keyof typeof filled, current: string) =>
+        replace && current !== '' && current === filled[key];
+
+      if (resolved.color && (replace || !latest.color)) {
         setColor(resolved.color);
         setColorSelected(true);
+        next.color = resolved.color;
+      } else if (stale('color', latest.color)) {
+        setColor('');
+        setColorSelected(false);
       }
-      if (!latest.rateId && !latest.rateInput) {
-        const prevRate = resolved.rate;
-        if (prevRate) {
-          setRateId(prevRate.id);
-          setRateInput(
-            prevRate.shortcutNumber != null
-              ? `${prevRate.name} (${prevRate.shortcutNumber})`
-              : prevRate.name,
-          );
-          setRateSelected(true);
-        }
+
+      const prevRate = resolved.rate;
+      if (prevRate && (replace || (!latest.rateId && !latest.rateInput))) {
+        setRateId(prevRate.id);
+        setRateInput(
+          prevRate.shortcutNumber != null
+            ? `${prevRate.name} (${prevRate.shortcutNumber})`
+            : prevRate.name,
+        );
+        setRateSelected(true);
+        next.rateId = prevRate.id;
+      } else if (stale('rateId', latest.rateId)) {
+        setRateId('');
+        setRateInput('');
+        setRateSelected(false);
       }
-      if (resolved.vehicle && !latest.vehicleInput) {
+
+      if (resolved.vehicle && (replace || !latest.vehicleInput)) {
         const b = resolved.vehicle.brand;
         const m = resolved.vehicle.model ?? '';
+        const text = m ? `${b} ${m}` : b;
         setBrand(b);
         setModel(m);
-        setVehicleInput(m ? `${b} ${m}` : b);
+        setVehicleInput(text);
         setVehicleSelected(true);
+        next.vehicleInput = text;
+      } else if (stale('vehicleInput', latest.vehicleInput)) {
+        setBrand('');
+        setModel('');
+        setVehicleInput('');
+        setVehicleSelected(false);
       }
-      if (resolved.type && !latest.vehicleTypeId) {
+
+      if (resolved.type && (replace || !latest.vehicleTypeId)) {
         setVehicleTypeId(resolved.type.id);
         setTypeAutofilled(true);
+        next.vehicleTypeId = resolved.type.id;
+      } else if (stale('vehicleTypeId', latest.vehicleTypeId)) {
+        setVehicleTypeId('');
+        setTypeAutofilled(false);
       }
-      plateResolved.current = true;
-    }
-  }, [
-    plate,
-    tenantId,
-    variant,
-    initialPlate,
-    color,
-    rateId,
-    vehicleInput,
-    activeRates,
-    vehicleTypes,
-    catalogVehicles,
-    vehicleTypeId,
-  ]);
+
+      autofilledRef.current = next;
+      if (usable) plateResolved.current = true;
+    },
+    [
+      plate,
+      tenantId,
+      variant,
+      initialPlate,
+      color,
+      rateId,
+      vehicleInput,
+      activeRates,
+      vehicleTypes,
+      catalogVehicles,
+      vehicleTypeId,
+    ],
+  );
 
   // Auto-detected entries: the catalog and types resolve independently of rates.
   const didAutoPrefill = useRef(false);
@@ -508,7 +556,8 @@ export function EntryFormCore({
     if (pickedPlateRef.current === null || pickedPlateRef.current !== plate)
       return;
     pickedPlateRef.current = null;
-    void prefillFromPlate();
+    // Elegir de la lista cambia de auto: la ficha nueva pisa a la anterior.
+    void prefillFromPlate({ replace: true });
     void checkActivePlate();
     requestAnimationFrame(() => vehicleInputRef.current?.focus());
   }, [plate, prefillFromPlate, checkActivePlate]);
