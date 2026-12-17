@@ -32,6 +32,7 @@ function client(
     name,
     email,
     plates: [plate],
+    plateLinks: [],
     tenantId: 'tenant',
     cuit: null,
     phone: null,

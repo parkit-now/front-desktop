@@ -120,6 +120,7 @@ export async function mutateClient(input: Input): Promise<void> {
         id,
         tenantId: input.tenantId,
         plates: [],
+        plateLinks: [],
         cuit: null,
         name: null,
         email: null,
