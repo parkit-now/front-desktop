@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react';
@@ -6,9 +6,12 @@ import { createVehicleSearchModes, DataTable } from '../data-table';
 import { PlateCell } from '../data-table/components/PlateCell';
 import { VehicleCell } from '../data-table/components/VehicleCell';
 import {
-  VehicleSuggestionsPortal,
+  VehicleSuggestionContent,
+  vehicleSuggestionClass,
   type VehicleSuggestion,
 } from '../entries/EntryFormCore';
+import { SuggestionList } from '../../lib/ui/SuggestionList';
+import { useSuggestionNavigation } from '../../lib/ui/useSuggestionNavigation';
 import { localDb, type LocalPlateProfile } from '../../lib/db/localDb';
 import { useNetwork } from '../../lib/network/NetworkContext';
 import { useSync } from '../../lib/sync/SyncContext';
@@ -134,7 +137,6 @@ export function PlateProfilesPanel({
   const [conflict, setConflict] = useState(false);
   const [deleting, setDeleting] = useState<LocalPlateProfile | null>(null);
   const [suggesting, setSuggesting] = useState(false);
-  const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestions = useMemo<VehicleSuggestion[]>(() => {
     const query = form.vehicle.trim().toLowerCase();
@@ -151,6 +153,16 @@ export function PlateProfilesPanel({
         label: `${row.brand} ${row.model}`,
       }));
   }, [catalog, form.vehicle, form.selected]);
+
+  const vehicleListId = useId();
+  const vehicleNav = useSuggestionNavigation({
+    listId: vehicleListId,
+    items: suggestions,
+    open: suggesting && !busy,
+    onClose: () => setSuggesting(false),
+    onSelect: choose,
+    resetKey: form.vehicle,
+  });
 
   function begin(row?: LocalPlateProfile) {
     setEditing(row ?? null);
@@ -486,9 +498,7 @@ export function PlateProfilesPanel({
                     value={form.vehicle}
                     maxLength={120}
                     autoComplete="off"
-                    role="combobox"
-                    aria-expanded={suggesting && suggestions.length > 0}
-                    aria-autocomplete="list"
+                    {...vehicleNav.comboboxProps}
                     placeholder="Marca o modelo"
                     onChange={(e) => {
                       setForm((current) => ({
@@ -498,45 +508,38 @@ export function PlateProfilesPanel({
                         brand: '',
                         model: '',
                       }));
-                      setHighlight(0);
                       setSuggesting(true);
                     }}
                     onFocus={() => setSuggesting(true)}
                     onBlur={() => setSuggesting(false)}
                     onKeyDown={(event) => {
+                      if (vehicleNav.handleKeyDown(event)) return;
+                      // Con la lista cerrada (p. ej. tras Escape), las
+                      // flechas la vuelven a abrir.
                       if (
                         event.key === 'ArrowDown' ||
                         event.key === 'ArrowUp'
                       ) {
                         event.preventDefault();
                         setSuggesting(true);
-                        setHighlight((h) =>
-                          Math.max(
-                            0,
-                            Math.min(
-                              suggestions.length - 1,
-                              h + (event.key === 'ArrowDown' ? 1 : -1),
-                            ),
-                          ),
-                        );
-                      }
-                      if (
-                        event.key === 'Enter' &&
-                        suggesting &&
-                        suggestions[highlight]
-                      ) {
-                        event.preventDefault();
-                        choose(suggestions[highlight]);
                       }
                     }}
                   />
                 </label>
-                <VehicleSuggestionsPortal
-                  inputRef={inputRef}
-                  suggestions={suggestions}
-                  onSelect={choose}
+                <SuggestionList
+                  id={vehicleListId}
+                  ariaLabel="Vehículos sugeridos"
+                  anchorRef={inputRef}
+                  items={suggestions}
                   open={suggesting && !busy}
-                  highlightedIdx={highlight}
+                  highlightedIndex={vehicleNav.highlightedIndex}
+                  onHighlight={vehicleNav.setHighlightedIndex}
+                  getKey={(s) => s.label}
+                  itemClassName={vehicleSuggestionClass}
+                  renderItem={(s) => (
+                    <VehicleSuggestionContent suggestion={s} />
+                  )}
+                  onSelect={choose}
                 />
                 <div className="form-field">
                   <label htmlFor="profile-type">Tipo de vehículo</label>
