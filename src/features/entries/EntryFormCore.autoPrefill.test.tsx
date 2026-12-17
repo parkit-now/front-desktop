@@ -13,9 +13,17 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock('dexie-react-hooks', () => ({
-  useLiveQuery: () => {
-    const index = mock.queryCall++ % 3;
-    return index === 0 ? mock.types : index === 1 ? mock.rates : mock.catalog;
+  // Responde según la consulta, no según el orden de las llamadas: así un
+  // `useLiveQuery` nuevo en el formulario (p. ej. las sugerencias de patente)
+  // no corre las respuestas de los demás.
+  useLiveQuery: (query: () => unknown) => {
+    mock.queryCall++;
+    const source = query.toString();
+    if (source.includes('plateProfiles')) return undefined;
+    if (source.includes('vehicleTypes')) return mock.types;
+    if (source.includes('rates')) return mock.rates;
+    if (source.includes('vehicles')) return mock.catalog;
+    return undefined;
   },
 }));
 vi.mock('../../lib/db/localDb', () => ({

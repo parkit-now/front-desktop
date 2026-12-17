@@ -201,7 +201,7 @@ describe.each(['manual', 'auto'] as const)(
       expect(pageText()).toContain('Elegí el tipo de vehículo');
       expect(document.querySelector('.app-select-error')).toBeTruthy();
       expect(document.activeElement).toBe(
-        document.querySelector('[role="combobox"]'),
+        document.querySelector('button[role="combobox"]'),
       );
       await expectNoRegistration();
     });

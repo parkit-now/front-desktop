@@ -1,8 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createPortal } from 'react-dom';
 import {
   useEffect,
-  useLayoutEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -25,6 +24,8 @@ import {
 } from '../../lib/print/printTicket';
 import { type LocalRate } from '../../lib/db/localDb';
 import { AppSelect, type AppSelectHandle } from '../../lib/ui/AppSelect';
+import { SuggestionList } from '../../lib/ui/SuggestionList';
+import { useSuggestionNavigation } from '../../lib/ui/useSuggestionNavigation';
 import {
   buildVehicleTypeSnapshot,
   isTypeNotAccepted,
@@ -43,6 +44,9 @@ import {
   plateProfileKey,
   resolvePlateProfile,
 } from '../clients/plateProfiles';
+import { normalizeClientPlate } from '../clients/clientUtils';
+import { PlateField } from './PlateField';
+import { hasPlateWildcards, parsePlateQuery } from './plateSuggestions';
 
 export type EntryFormVariant = 'manual' | 'auto';
 
@@ -65,11 +69,31 @@ export type ManualEntryDraft = {
 
 const ACTIVE_ENTRY_MESSAGE = 'El vehículo ya tiene un ingreso activo.';
 
+/**
+ * Error de formato de la patente, o `''`. Los comodines (`?`, `*`) sirven para
+ * buscar sugerencias, pero no se puede registrar una patente incompleta.
+ */
+export function plateFormatError(plate: string): string {
+  if (hasPlateWildcards(plate)) {
+    return 'Completá la patente o elegí una sugerencia';
+  }
+  const normalized = normalizeClientPlate(plate);
+  if (normalized.length < 3) return 'Mínimo 3 caracteres';
+  if (normalized.length > 7) return 'Máximo 7 caracteres';
+  return '';
+}
+
 interface Props {
   tenantId: string;
   accessToken: string;
   /** Pre-fill the plate field (auto-detected entries). */
   initialPlate?: string;
+  /**
+   * La lectura de la cámara es dudosa: `initialPlate` es parcial y puede estar
+   * mal. Se precarga para buscar sugerencias, pero NO se completa sola la ficha
+   * de esa patente: una lectura errada llenaría los datos de otro auto.
+   */
+  initialPlateNeedsReview?: boolean;
   /** 'manual' = full card with autofocus + reset-and-refocus on submit.
    *  'auto' = compact card; on submit it notifies onRegistered instead. */
   variant?: EntryFormVariant;
@@ -97,196 +121,24 @@ export type VehicleSuggestion =
 
 const SUGGESTION_LIMIT = 10;
 
-// Portal dropdown for vehicle suggestions — avoids overflow/stacking-context clipping.
-export function VehicleSuggestionsPortal({
-  inputRef,
-  suggestions,
-  onSelect,
-  open,
-  highlightedIdx,
-}: {
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  suggestions: VehicleSuggestion[];
-  onSelect: (s: VehicleSuggestion) => void;
-  open: boolean;
-  highlightedIdx: number;
-}) {
-  const [style, setStyle] = useState<React.CSSProperties>({});
-  const listRef = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    if (!open || !inputRef.current) return;
-    const rect = inputRef.current.getBoundingClientRect();
-    setStyle({
-      position: 'fixed',
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: rect.width,
-      zIndex: 200,
-    });
-  }, [open, inputRef]);
-
-  useEffect(() => {
-    if (!listRef.current) return;
-    const item = listRef.current.children[highlightedIdx] as
-      | HTMLElement
-      | undefined;
-    item?.scrollIntoView({ block: 'nearest' });
-  }, [highlightedIdx]);
-
-  if (!open || suggestions.length === 0) return null;
-
-  return createPortal(
-    <ul ref={listRef} className="vehicle-suggestions" style={style}>
-      {suggestions.map((s, i) => (
-        <li
-          key={i}
-          className={[
-            `vehicle-suggestion vehicle-suggestion--${s.kind}`,
-            i === highlightedIdx ? 'vehicle-suggestion--highlighted' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            onSelect(s);
-          }}
-        >
-          {s.label}
-          {s.kind === 'brand' && (
-            <span className="vehicle-suggestion-tag">marca</span>
-          )}
-        </li>
-      ))}
-    </ul>,
-    document.body,
-  );
+/** Clase de cada sugerencia de vehículo: los modelos resaltan más que las marcas. */
+export function vehicleSuggestionClass(suggestion: VehicleSuggestion): string {
+  return `vehicle-suggestion--${suggestion.kind}`;
 }
 
-function ColorSuggestionsPortal({
-  inputRef,
-  suggestions,
-  onSelect,
-  open,
-  highlightedIdx,
+/** Contenido de una sugerencia de vehículo (formulario de ingreso y ficha de patente). */
+export function VehicleSuggestionContent({
+  suggestion,
 }: {
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  suggestions: string[];
-  onSelect: (color: string) => void;
-  open: boolean;
-  highlightedIdx: number;
+  suggestion: VehicleSuggestion;
 }) {
-  const [style, setStyle] = useState<React.CSSProperties>({});
-  const listRef = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    if (!open || !inputRef.current) return;
-    const rect = inputRef.current.getBoundingClientRect();
-    setStyle({
-      position: 'fixed',
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: rect.width,
-      zIndex: 200,
-    });
-  }, [open, inputRef]);
-
-  useEffect(() => {
-    if (!listRef.current) return;
-    const item = listRef.current.children[highlightedIdx] as
-      | HTMLElement
-      | undefined;
-    item?.scrollIntoView({ block: 'nearest' });
-  }, [highlightedIdx]);
-
-  if (!open || suggestions.length === 0) return null;
-
-  return createPortal(
-    <ul ref={listRef} className="vehicle-suggestions" style={style}>
-      {suggestions.map((c, i) => (
-        <li
-          key={c}
-          className={[
-            'vehicle-suggestion vehicle-suggestion--model',
-            i === highlightedIdx ? 'vehicle-suggestion--highlighted' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            onSelect(c);
-          }}
-        >
-          {c}
-        </li>
-      ))}
-    </ul>,
-    document.body,
-  );
-}
-
-function RateSuggestionsPortal({
-  inputRef,
-  suggestions,
-  onSelect,
-  open,
-  highlightedIdx,
-}: {
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  suggestions: LocalRate[];
-  onSelect: (r: LocalRate) => void;
-  open: boolean;
-  highlightedIdx: number;
-}) {
-  const [style, setStyle] = useState<React.CSSProperties>({});
-  const listRef = useRef<HTMLUListElement>(null);
-
-  useLayoutEffect(() => {
-    if (!open || !inputRef.current) return;
-    const rect = inputRef.current.getBoundingClientRect();
-    setStyle({
-      position: 'fixed',
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: rect.width,
-      zIndex: 200,
-    });
-  }, [open, inputRef]);
-
-  useEffect(() => {
-    if (!listRef.current) return;
-    const item = listRef.current.children[highlightedIdx] as
-      | HTMLElement
-      | undefined;
-    item?.scrollIntoView({ block: 'nearest' });
-  }, [highlightedIdx]);
-
-  if (!open || suggestions.length === 0) return null;
-
-  return createPortal(
-    <ul ref={listRef} className="vehicle-suggestions" style={style}>
-      {suggestions.map((r, i) => (
-        <li
-          key={r.id}
-          className={[
-            'vehicle-suggestion vehicle-suggestion--model',
-            i === highlightedIdx ? 'vehicle-suggestion--highlighted' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            onSelect(r);
-          }}
-        >
-          {r.name}
-          {r.shortcutNumber != null && (
-            <span className="vehicle-suggestion-tag">{r.shortcutNumber}</span>
-          )}
-        </li>
-      ))}
-    </ul>,
-    document.body,
+  return (
+    <>
+      {suggestion.label}
+      {suggestion.kind === 'brand' && (
+        <span className="vehicle-suggestion-tag">marca</span>
+      )}
+    </>
   );
 }
 
@@ -294,6 +146,7 @@ export function EntryFormCore({
   tenantId,
   accessToken,
   initialPlate,
+  initialPlateNeedsReview = false,
   variant = 'manual',
   headerSlot,
   extraActions,
@@ -311,7 +164,7 @@ export function EntryFormCore({
   // Field values
   const manualDraft = variant === 'manual' ? initialDraft : null;
   const [plate, setPlate] = useState(
-    () => manualDraft?.plate ?? (initialPlate ?? '').toUpperCase(),
+    () => manualDraft?.plate ?? parsePlateQuery(initialPlate ?? '').slice(0, 7),
   );
   const [brand, setBrand] = useState(() => manualDraft?.brand ?? '');
   const [model, setModel] = useState(() => manualDraft?.model ?? '');
@@ -324,7 +177,6 @@ export function EntryFormCore({
     () => manualDraft?.colorSelected ?? false,
   );
   const [showColorSuggestions, setShowColorSuggestions] = useState(false);
-  const [highlightedColorIdx, setHighlightedColorIdx] = useState(0);
   const [rateId, setRateId] = useState(() => manualDraft?.rateId ?? '');
   const [rateInput, setRateInput] = useState(
     () => manualDraft?.rateInput ?? '',
@@ -333,7 +185,6 @@ export function EntryFormCore({
     () => manualDraft?.rateSelected ?? false,
   );
   const [showRateSuggestions, setShowRateSuggestions] = useState(false);
-  const [highlightedRateIdx, setHighlightedRateIdx] = useState(0);
   const [cochera, setCochera] = useState(() => manualDraft?.cochera ?? '');
   const [notes, setNotes] = useState(() => manualDraft?.notes ?? '');
   const [saving, setSaving] = useState(false);
@@ -356,11 +207,8 @@ export function EntryFormCore({
       tenantId,
       accessToken,
       plate,
-      enabled: isOnline && !plateHasActiveEntry,
+      enabled: isOnline && !plateHasActiveEntry && !hasPlateWildcards(plate),
     });
-
-  // Highlighted suggestion index for keyboard navigation
-  const [highlightedSuggestionIdx, setHighlightedSuggestionIdx] = useState(0);
 
   // Double-Enter confirmation state
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
@@ -478,18 +326,6 @@ export function EntryFormCore({
     variant,
   ]);
 
-  useEffect(() => {
-    setHighlightedSuggestionIdx(0);
-  }, [vehicleInput]);
-
-  useEffect(() => {
-    setHighlightedColorIdx(0);
-  }, [color]);
-
-  useEffect(() => {
-    setHighlightedRateIdx(0);
-  }, [rateInput]);
-
   // ── Confirm submit logic ──────────────────────────────────────────────────
 
   function resetConfirm() {
@@ -541,8 +377,10 @@ export function EntryFormCore({
   // Remembered data is independent of history. Resolve every option against
   // today's catalog and never overwrite input typed while Dexie was reading.
   const prefillFromPlate = useCallback(async () => {
-    const normalized = plate.trim().toUpperCase();
-    if (!normalized || plateResolved.current) return;
+    const normalized = normalizeClientPlate(plate);
+    // Con comodines es una búsqueda, no una patente: `AE?12` no es `AE12`.
+    if (!normalized || hasPlateWildcards(plate) || plateResolved.current)
+      return;
     if (
       activeRates === undefined ||
       vehicleTypes === undefined ||
@@ -556,7 +394,7 @@ export function EntryFormCore({
     const latest = prefillContext.current;
     if (
       latest.tenantId !== tenantId ||
-      latest.plate.trim().toUpperCase() !== normalized
+      normalizeClientPlate(latest.plate) !== normalized
     )
       return;
     const resolved = resolvePlateProfile(profile, {
@@ -615,6 +453,7 @@ export function EntryFormCore({
     if (variant !== 'auto' || didAutoPrefill.current) return;
     if (
       !initialPlate ||
+      initialPlateNeedsReview ||
       activeRates === undefined ||
       vehicleTypes === undefined ||
       catalogVehicles === undefined
@@ -625,6 +464,7 @@ export function EntryFormCore({
   }, [
     variant,
     initialPlate,
+    initialPlateNeedsReview,
     activeRates,
     vehicleTypes,
     catalogVehicles,
@@ -632,8 +472,8 @@ export function EntryFormCore({
   ]);
 
   const checkActivePlate = useCallback(async () => {
-    const normalized = plate.trim().toUpperCase();
-    if (!normalized) {
+    const normalized = normalizeClientPlate(plate);
+    if (!normalized || hasPlateWildcards(plate)) {
       setPlateHasActiveEntry(false);
       return;
     }
@@ -652,6 +492,26 @@ export function EntryFormCore({
     void prefillFromPlate();
     void checkActivePlate();
   }
+
+  // Elegir una patente sugerida: se escribe, y con el render ya hecho (el
+  // prefill lee la patente del closure) se completa la ficha y se pasa a
+  // vehículo, igual que con Enter.
+  const pickedPlateRef = useRef<string | null>(null);
+  function handlePickPlate(picked: string): void {
+    pickedPlateRef.current = picked;
+    setPlate(picked);
+    setPlateError('');
+    setPlateHasActiveEntry(false);
+    resetConfirm();
+  }
+  useEffect(() => {
+    if (pickedPlateRef.current === null || pickedPlateRef.current !== plate)
+      return;
+    pickedPlateRef.current = null;
+    void prefillFromPlate();
+    void checkActivePlate();
+    requestAnimationFrame(() => vehicleInputRef.current?.focus());
+  }, [plate, prefillFromPlate, checkActivePlate]);
 
   // 0 = prefix match, 1 = word-boundary match, 2 = contains match
   const scoreMatch = useCallback((name: string, q: string): number => {
@@ -788,6 +648,47 @@ export function EntryFormCore({
     return scored.map((x) => x.r);
   }, [rateInput, rateSelected, activeRates]);
 
+  // Teclado y ARIA de los tres desplegables: un solo comportamiento
+  // (`useSuggestionNavigation`). Elegir con el teclado además pasa al campo
+  // siguiente; con el mouse, cada campo decide (igual que antes).
+  const vehicleListId = useId();
+  const colorListId = useId();
+  const rateListId = useId();
+  const vehicleNav = useSuggestionNavigation({
+    listId: vehicleListId,
+    items: suggestions,
+    open: showSuggestions,
+    onClose: () => setShowSuggestions(false),
+    onSelect: (s) => {
+      const hasResolvedType = selectSuggestion(s);
+      if (hasResolvedType) {
+        colorRef.current?.focus();
+      } else {
+        requestAnimationFrame(() => typeRef.current?.focus());
+      }
+    },
+    resetKey: vehicleInput,
+  });
+  const colorNav = useSuggestionNavigation({
+    listId: colorListId,
+    items: colorSuggestions,
+    open: showColorSuggestions,
+    onClose: () => setShowColorSuggestions(false),
+    onSelect: (c) => {
+      selectColorSuggestion(c);
+      rateRef.current?.focus();
+    },
+    resetKey: color,
+  });
+  const rateNav = useSuggestionNavigation({
+    listId: rateListId,
+    items: rateSuggestions,
+    open: showRateSuggestions,
+    onClose: () => setShowRateSuggestions(false),
+    onSelect: (r) => selectRateSuggestion(r),
+    resetKey: rateInput,
+  });
+
   function rateLabel(r: LocalRate): string {
     return r.shortcutNumber != null
       ? `${r.name} (${r.shortcutNumber})`
@@ -878,9 +779,9 @@ export function EntryFormCore({
   function handlePlateKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    const norm = plate.trim().toUpperCase();
-    if (norm.length < 3) {
-      setPlateError('Mínimo 3 caracteres');
+    const formatError = plateFormatError(plate);
+    if (formatError) {
+      setPlateError(formatError);
       return;
     }
     setPlateError('');
@@ -888,35 +789,10 @@ export function EntryFormCore({
   }
 
   function handleVehicleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (showSuggestions && suggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlightedSuggestionIdx((i) =>
-          Math.min(suggestions.length - 1, i + 1),
-        );
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlightedSuggestionIdx((i) => Math.max(0, i - 1));
-        return;
-      }
-    }
+    // Lista abierta: flechas, Escape y elegir con Enter/Tab.
+    if (vehicleNav.handleKeyDown(e)) return;
     if (e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    if (showSuggestions && suggestions.length > 0) {
-      // Select highlighted suggestion and advance
-      const hasResolvedType = selectSuggestion(
-        suggestions[highlightedSuggestionIdx],
-      );
-      setShowSuggestions(false);
-      if (hasResolvedType) {
-        colorRef.current?.focus();
-      } else {
-        requestAnimationFrame(() => typeRef.current?.focus());
-      }
-      return;
-    }
     if (!vehicleInput.trim()) {
       setVehicleError('Ingresá el vehículo');
       return;
@@ -947,28 +823,9 @@ export function EntryFormCore({
   }
 
   function handleColorKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (showColorSuggestions && colorSuggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlightedColorIdx((i) =>
-          Math.min(colorSuggestions.length - 1, i + 1),
-        );
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlightedColorIdx((i) => Math.max(0, i - 1));
-        return;
-      }
-    }
+    if (colorNav.handleKeyDown(e)) return;
     if (e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    if (showColorSuggestions && colorSuggestions.length > 0) {
-      selectColorSuggestion(colorSuggestions[highlightedColorIdx]);
-      setShowColorSuggestions(false);
-      rateRef.current?.focus();
-      return;
-    }
     if (!color.trim()) {
       setColorError('Ingresá el color');
       return;
@@ -983,27 +840,9 @@ export function EntryFormCore({
   }
 
   function handleRateKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (showRateSuggestions && rateSuggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlightedRateIdx((i) =>
-          Math.min(rateSuggestions.length - 1, i + 1),
-        );
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlightedRateIdx((i) => Math.max(0, i - 1));
-        return;
-      }
-    }
+    if (rateNav.handleKeyDown(e)) return;
     if (e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    if (showRateSuggestions && rateSuggestions.length > 0) {
-      selectRateSuggestion(rateSuggestions[highlightedRateIdx]);
-      setShowRateSuggestions(false);
-      return;
-    }
     if (!rateSelected) {
       setRateError('Seleccioná una tarifa de la lista');
       if (rateSuggestions.length > 0) setShowRateSuggestions(true);
@@ -1025,12 +864,9 @@ export function EntryFormCore({
 
   function validateAll(): boolean {
     let ok = true;
-    const norm = plate.trim().toUpperCase();
-    if (norm.length < 3) {
-      setPlateError('Mínimo 3 caracteres');
-      ok = false;
-    } else if (norm.length > 7) {
-      setPlateError('Máximo 7 caracteres');
+    const formatError = plateFormatError(plate);
+    if (formatError) {
+      setPlateError(formatError);
       ok = false;
     } else if (plateHasActiveEntry) {
       setPlateError(ACTIVE_ENTRY_MESSAGE);
@@ -1068,8 +904,7 @@ export function EntryFormCore({
       ok = false;
     }
     if (!ok) {
-      if (norm.length < 3 || norm.length > 7 || plateHasActiveEntry)
-        plateRef.current?.focus();
+      if (formatError || plateHasActiveEntry) plateRef.current?.focus();
       else if (!vehicleInput.trim() || (hasCatalogMatches && !vehicleSelected))
         vehicleInputRef.current?.focus();
       else if (typeError || (vehicleInput.trim() && !vehicleTypeId))
@@ -1083,8 +918,7 @@ export function EntryFormCore({
   // aria-disabled conserva el aspecto bloqueado sin impedir que un intento
   // active validateAll. El disabled nativo queda reservado al guardado.
   const canSubmit =
-    plate.trim().length >= 3 &&
-    plate.trim().length <= 7 &&
+    !plateFormatError(plate) &&
     !plateHasActiveEntry &&
     vehicleInput.trim().length > 0 &&
     (vehicleSelected || (!catalogIsEmpty && !hasCatalogMatches)) &&
@@ -1145,7 +979,7 @@ export function EntryFormCore({
   }
 
   async function submitEntry({ print }: { print: boolean }): Promise<void> {
-    const normalizedPlate = plate.trim().toUpperCase();
+    const normalizedPlate = normalizeClientPlate(plate);
 
     const stillActive = await localDb.entries
       .where('tenantId')
@@ -1385,22 +1219,20 @@ export function EntryFormCore({
 
       <div className="entry-form-fields auth-form">
         <div className="form-field">
-          <input
-            ref={plateRef}
-            type="text"
-            placeholder="Patente (ej. ABC123)"
+          <PlateField
+            tenantId={tenantId}
+            inputRef={plateRef}
             value={plate}
-            onChange={(e) => {
-              setPlate(e.target.value.toUpperCase());
+            onValueChange={(value) => {
+              setPlate(value);
               setPlateError('');
               setPlateHasActiveEntry(false);
               resetConfirm();
             }}
+            onPick={handlePickPlate}
             onBlur={handlePlateBlur}
             onKeyDown={handlePlateKeyDown}
-            className={`entry-form-plate${plateError ? ' input-error' : ''}`}
-            aria-invalid={!!plateError}
-            maxLength={7}
+            invalid={!!plateError}
             autoFocus={variant === 'manual'}
           />
           {plateError && <p className="field-error">{plateError}</p>}
@@ -1437,13 +1269,24 @@ export function EntryFormCore({
               autoComplete="off"
               className={vehicleError ? 'input-error' : undefined}
               aria-invalid={!!vehicleError}
+              {...vehicleNav.comboboxProps}
             />
-            <VehicleSuggestionsPortal
-              inputRef={vehicleInputRef}
-              suggestions={suggestions}
-              onSelect={selectSuggestion}
+            <SuggestionList
+              id={vehicleListId}
+              ariaLabel="Vehículos sugeridos"
+              anchorRef={vehicleInputRef}
+              items={suggestions}
               open={showSuggestions}
-              highlightedIdx={highlightedSuggestionIdx}
+              highlightedIndex={vehicleNav.highlightedIndex}
+              onHighlight={vehicleNav.setHighlightedIndex}
+              getKey={(s) =>
+                s.kind === 'model'
+                  ? `model:${s.brand}|${s.model}`
+                  : `brand:${s.brand}`
+              }
+              itemClassName={vehicleSuggestionClass}
+              renderItem={(s) => <VehicleSuggestionContent suggestion={s} />}
+              onSelect={selectSuggestion}
             />
           </div>
           {vehicleError && <p className="field-error">{vehicleError}</p>}
@@ -1498,16 +1341,22 @@ export function EntryFormCore({
               autoComplete="off"
               className={colorError ? 'input-error' : undefined}
               aria-invalid={!!colorError}
+              {...colorNav.comboboxProps}
             />
-            <ColorSuggestionsPortal
-              inputRef={colorRef}
-              suggestions={colorSuggestions}
+            <SuggestionList
+              id={colorListId}
+              ariaLabel="Colores sugeridos"
+              anchorRef={colorRef}
+              items={colorSuggestions}
+              open={showColorSuggestions}
+              highlightedIndex={colorNav.highlightedIndex}
+              onHighlight={colorNav.setHighlightedIndex}
+              getKey={(c) => c}
+              renderItem={(c) => c}
               onSelect={(c) => {
                 selectColorSuggestion(c);
                 rateRef.current?.focus();
               }}
-              open={showColorSuggestions}
-              highlightedIdx={highlightedColorIdx}
             />
           </div>
           {colorError && <p className="field-error">{colorError}</p>}
@@ -1529,15 +1378,28 @@ export function EntryFormCore({
               autoComplete="off"
               className={rateError ? 'input-error' : undefined}
               aria-invalid={!!rateError}
+              {...rateNav.comboboxProps}
             />
-            <RateSuggestionsPortal
-              inputRef={rateRef}
-              suggestions={rateSuggestions}
-              onSelect={(r) => {
-                selectRateSuggestion(r);
-              }}
+            <SuggestionList
+              id={rateListId}
+              ariaLabel="Tarifas sugeridas"
+              anchorRef={rateRef}
+              items={rateSuggestions}
               open={showRateSuggestions}
-              highlightedIdx={highlightedRateIdx}
+              highlightedIndex={rateNav.highlightedIndex}
+              onHighlight={rateNav.setHighlightedIndex}
+              getKey={(r) => r.id}
+              renderItem={(r) => (
+                <>
+                  {r.name}
+                  {r.shortcutNumber != null && (
+                    <span className="vehicle-suggestion-tag">
+                      {r.shortcutNumber}
+                    </span>
+                  )}
+                </>
+              )}
+              onSelect={selectRateSuggestion}
             />
           </div>
           {rateError && <p className="field-error">{rateError}</p>}
