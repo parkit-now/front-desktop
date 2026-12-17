@@ -1,3 +1,12 @@
+# [1.31.0](https://github.com/parkit-now/front-desktop/compare/v1.30.2...v1.31.0) (2026-12-17)
+
+
+### Features
+
+* **desktop:** precargar la lectura dudosa de la cámara en el ingreso ([f695e5e](https://github.com/parkit-now/front-desktop/commit/f695e5e29f4a943149b8424171e27e437f5534f8))
+* **desktop:** sugerir patentes conocidas en el campo de patente ([7f3ba82](https://github.com/parkit-now/front-desktop/commit/7f3ba82579f7b98c12e6be33602e019c70cdce60))
+* **desktop:** unificar los desplegables de sugerencias en un componente ([a9d906f](https://github.com/parkit-now/front-desktop/commit/a9d906f5d2a0b7b6b593c7becbc2030748884c90))
+
 ## [1.30.2](https://github.com/parkit-now/front-desktop/compare/v1.30.1...v1.30.2) (2026-12-09)
 
 
