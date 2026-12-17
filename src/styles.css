@@ -5352,6 +5352,17 @@ h2 {
   flex-shrink: 0;
 }
 
+/* Sugerencia que se ve pero no se puede elegir (p. ej. un auto que ya está
+   adentro, en las sugerencias de patente). */
+.vehicle-suggestion--disabled {
+  cursor: not-allowed;
+  color: var(--color-muted);
+}
+
+.vehicle-suggestion--disabled:hover {
+  background: transparent;
+}
+
 /* Entry form */
 .entry-form {
   background: var(--color-card);
