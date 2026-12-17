@@ -126,3 +126,50 @@
   place-items: center;
   cursor: pointer;
 }
+
+/* Tabla por patente: una línea por cliente, alineada entre columnas. */
+.client-stack {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.client-stack > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.client-stack__cuit {
+  font-size: 12px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Diálogo de una patente con sus clientes. */
+.client-plate-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.plate-client-list {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.plate-client-card {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #f8fbff;
+}
+.plate-client-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}

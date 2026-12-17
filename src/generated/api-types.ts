@@ -3337,6 +3337,7 @@ export interface components {
             id: string;
             name: string | null;
             phone: string | null;
+            plateLinks: components["schemas"]["ClientPlateLinkDto"][];
             plates: string[];
             syncSeq: number;
             /** Format: uuid */
@@ -3344,6 +3345,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             version: number;
+        };
+        ClientPlateLinkDto: {
+            /**
+             * Format: date-time
+             * @description Last invoice issued to this client for this plate. The most recent client of a plate is the default invoice receiver.
+             */
+            lastInvoicedAt: string | null;
+            /** @example IAG574 */
+            plate: string;
         };
         CloseCashSessionDto: {
             /**
@@ -3629,7 +3639,7 @@ export interface components {
             email?: string | null;
             /** Format: uuid */
             id: string;
-            /** @description Confirm moving plates belonging to other clients. */
+            /** @description Move the plates away from the other clients that have them. Without it, a plate shared by several clients stays shared (e.g. a car used by a couple). Kept for desktops released before plates could be shared. */
             movePlates?: boolean;
             name?: string | null;
             /** @description Name came from an ARCA lookup, not an owner edit. */
@@ -6923,7 +6933,7 @@ export interface components {
             /** @example 20427205208 */
             cuit?: string | null;
             email?: string | null;
-            /** @description Confirm moving plates belonging to other clients. */
+            /** @description Move the plates away from the other clients that have them. Without it, a plate shared by several clients stays shared (e.g. a car used by a couple). Kept for desktops released before plates could be shared. */
             movePlates?: boolean;
             name?: string | null;
             /** @description Name came from an ARCA lookup, not an owner edit. */
