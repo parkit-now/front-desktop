@@ -13,7 +13,15 @@ const mock = vi.hoisted(() => ({
   entries: vi.fn(),
   invoices: vi.fn(),
   clientRows: [] as
-    | { plates: string[]; cuit: string | null; deletedAt: null }[]
+    | {
+        id?: string;
+        name?: string | null;
+        plates: string[];
+        plateLinks?: { plate: string; lastInvoicedAt: string | null }[];
+        cuit: string | null;
+        updatedAt?: string;
+        deletedAt: null;
+      }[]
     | undefined,
   history: vi.fn(),
 }));
@@ -376,5 +384,78 @@ describe('useInvoiceReceiver: CUIT del QR', () => {
       await Promise.resolve();
     });
     expect(button.disabled).toBe(false);
+  });
+});
+
+describe('useInvoiceReceiver: auto compartido (varios clientes por patente)', () => {
+  const HUSBAND = CUIT;
+  const WIFE = '27123456780';
+  const shared = () => [
+    {
+      id: 'husband',
+      name: 'Juan Pérez',
+      plates: ['ABC123'],
+      plateLinks: [{ plate: 'ABC123', lastInvoicedAt: '2026-12-10T10:00:00Z' }],
+      cuit: HUSBAND,
+      updatedAt: '2026-12-01T00:00:00Z',
+      deletedAt: null,
+    },
+    {
+      id: 'wife',
+      name: 'Ana Gómez',
+      plates: ['ABC123'],
+      plateLinks: [{ plate: 'ABC123', lastInvoicedAt: '2026-12-15T10:00:00Z' }],
+      cuit: WIFE,
+      updatedAt: '2026-12-01T00:00:00Z',
+      deletedAt: null,
+    },
+  ];
+
+  it('propone el último CUIT facturado de la patente', async () => {
+    mock.clientRows = shared();
+    await render({ suggestionEnabled: false });
+    expect(receiver.choice).toBe('cuit');
+    expect(receiver.cuit).toBe(WIFE);
+    expect(receiver.plateClients.map((client) => client.id)).toEqual([
+      'wife',
+      'husband',
+    ]);
+  });
+
+  it('el selector muestra primero los CUIT de la patente y, divididos, los demás facturados', async () => {
+    mock.clientRows = shared();
+    mock.list.mockResolvedValue([
+      { cuit: HISTORY_CUIT, razonSocial: 'Empresa SA' },
+      { cuit: HUSBAND, razonSocial: 'Juan Pérez' },
+    ]);
+    await render({ suggestionEnabled: false }, true);
+    await update(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+    const input = container.querySelector<HTMLInputElement>(
+      'input[aria-label="CUIT del cliente"]',
+    )!;
+    await update(() => {
+      input.blur();
+      input.focus();
+    });
+    const list = document.querySelector('[aria-label="CUIT sugeridos"]')!;
+    const rows = [...list.children].map((row) => row.textContent);
+    expect(rows).toEqual([
+      'Clientes de esta patente',
+      'Ana Gómez27-12345678-0',
+      'Juan Pérez20-42720520-8',
+      'Otros CUIT facturados',
+      'Empresa SA30-71234567-1',
+    ]);
+    expect(list.children[3].className).toContain('suggestion-group--divided');
+
+    // Elegir al otro integrante: se factura a ese CUIT.
+    const husband = list.querySelectorAll('[role="option"]')[1];
+    await update(() => {
+      husband.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+    expect(receiver.cuit).toBe(HUSBAND);
+    expect(document.querySelector('[aria-label="CUIT sugeridos"]')).toBeNull();
   });
 });
