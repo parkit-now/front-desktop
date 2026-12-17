@@ -202,6 +202,57 @@ describe('sugerencias de patentes en el ingreso', () => {
     expect(plateOptions()).toHaveLength(0);
   });
 
+  it('elegir otra sugerencia pisa el vehículo anterior con el de la nueva ficha', async () => {
+    await localDb.vehicles.put({
+      ...metadata,
+      id: 'ka',
+      brand: 'Ford',
+      model: 'Ka',
+      typeId: 'auto',
+    });
+    await localDb.plateProfiles.put({
+      ...emptyPlateProfile('tenant', 'AB126CD'),
+      vehicleBrand: 'Ford',
+      vehicleModel: 'Ka',
+      color: 'ROJO',
+      lastEnteredAt: '2026-11-03T10:00:00Z',
+    });
+    await mount(<EntryFormCore tenantId="tenant" accessToken="token" />);
+    const pick = async (plate: string) => {
+      await act(() =>
+        Promise.resolve(
+          optionFor(plate).dispatchEvent(
+            new MouseEvent('mousedown', { bubbles: true }),
+          ),
+        ),
+      );
+      await settle();
+    };
+
+    await change(input('Patente'), 'AB12');
+    await vi.waitFor(() => expect(plateOptions()).toHaveLength(3));
+    await pick('AB123CD');
+    await vi.waitFor(() => {
+      expect(input('Vehículo').value).toBe('Volkswagen Gol');
+      expect(input('Color').value).toBe('NEGRO');
+      expect(input('Tarifa').value).toBe('Hora');
+    });
+
+    // Se equivocó de auto: vuelve a la patente y elige otro de la lista.
+    await focus(input('Patente'));
+    await change(input('Patente'), 'AB12');
+    await vi.waitFor(() => expect(plateOptions()).toHaveLength(3));
+    await pick('AB126CD');
+
+    expect(input('Patente').value).toBe('AB126CD');
+    await vi.waitFor(() => {
+      expect(input('Vehículo').value).toBe('Ford Ka');
+      expect(input('Color').value).toBe('ROJO');
+      // La ficha nueva no tiene tarifa: no queda la del auto anterior.
+      expect(input('Tarifa').value).toBe('');
+    });
+  });
+
   it('nunca elige sola: Enter con lo tipeado sigue de largo, y con flechas elige', async () => {
     await mount(<EntryFormCore tenantId="tenant" accessToken="token" />);
     const plate = input('Patente');
