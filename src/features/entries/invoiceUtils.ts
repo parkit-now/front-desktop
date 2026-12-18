@@ -172,8 +172,9 @@ export type TaxpayerLookup =
 /**
  * El receptor que se manda al backend, o `undefined` = consumidor final.
  *
- * - Un CUIT que ARCA no tiene (producción) no se manda: la factura va a
- *   consumidor final, como ya se le avisó al operario.
+ * - Un CUIT que ARCA no encuentra (o con la clave inactiva) no se manda. Igual
+ *   no llega a usarse: `isReceiverReady` no deja confirmar hasta que se
+ *   corrija o se elija consumidor final.
  * - Si la consulta falló (ARCA caída) se manda igual: el backend vuelve a
  *   consultar al emitir y, si sigue caída, la factura queda para reintentar.
  */
@@ -193,7 +194,10 @@ export function receiverCuitToSend(input: {
 
 /**
  * Si ya se puede confirmar: a consumidor final siempre; con CUIT, cuando es
- * válido y la consulta al padrón terminó (bien o mal).
+ * válido y ARCA lo identificó, o si la consulta falló (ARCA caída: el backend
+ * vuelve a consultar al emitir). Un CUIT que ARCA no encuentra NO pasa en
+ * silencio a consumidor final: hay que corregirlo o elegirlo a mano, para no
+ * emitir con un número tipeado mal.
  */
 export function isReceiverReady(input: {
   readonly choice: ReceiverChoice;
@@ -203,7 +207,8 @@ export function isReceiverReady(input: {
   if (input.choice === 'final') return true;
   return (
     isValidCuit(normalizeCuit(input.cuit)) &&
-    (input.lookup.status === 'done' || input.lookup.status === 'error')
+    (input.lookup.status === 'error' ||
+      (input.lookup.status === 'done' && input.lookup.taxpayer.identified))
   );
 }
 
@@ -321,8 +326,8 @@ export function describeTaxpayerLookup(
       if (!t.identified) {
         return {
           tone: 'warning',
-          text: 'ARCA no tiene datos de ese CUIT.',
-          detail: `Se emite Factura ${t.letter} a consumidor final.`,
+          text: 'ARCA no encuentra ese CUIT o no está activo.',
+          detail: 'Revisá el número o elegí Consumidor Final.',
         };
       }
       const who = t.razonSocial ?? `CUIT ${formatCuit(t.cuit)}`;

@@ -313,6 +313,18 @@ describe('receptor con CUIT (padrón)', () => {
       isReceiverReady({ choice: 'cuit', cuit, lookup: { status: 'loading' } }),
     ).toBe(false);
     expect(isReceiverReady({ choice: 'cuit', cuit, lookup: done })).toBe(true);
+    // Un CUIT que ARCA no encuentra no pasa en silencio a consumidor final:
+    // hay que corregirlo o elegir consumidor final a mano.
+    expect(
+      isReceiverReady({
+        choice: 'cuit',
+        cuit,
+        lookup: {
+          status: 'done',
+          taxpayer: { ...taxpayer, identified: false },
+        },
+      }),
+    ).toBe(false);
     expect(
       isReceiverReady({
         choice: 'cuit',
@@ -393,8 +405,8 @@ describe('receptor con CUIT (padrón)', () => {
       }),
     ).toEqual({
       tone: 'warning',
-      text: 'ARCA no tiene datos de ese CUIT.',
-      detail: 'Se emite Factura B a consumidor final.',
+      text: 'ARCA no encuentra ese CUIT o no está activo.',
+      detail: 'Revisá el número o elegí Consumidor Final.',
     });
     expect(
       describeTaxpayerLookup({

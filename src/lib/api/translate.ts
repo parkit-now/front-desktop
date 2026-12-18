@@ -227,7 +227,7 @@ const CODE_MESSAGES: Record<string, string> = {
   INVOICE_MODE_DISABLED:
     'La facturación está desactivada para el medio de pago de esta estadía.',
   INVOICE_RECEIVER_NOT_FOUND:
-    'ARCA no tiene datos de ese CUIT. Revisalo o emití la factura a consumidor final.',
+    'ARCA no encuentra ese CUIT o no está activo. Revisalo o emití la factura a consumidor final.',
   // Ya no lo emite el backend (desde la Etapa 5 un CUIT sin A sale B
   // identificada); queda para las facturas viejas que lo tienen guardado.
   INVOICE_RECEIVER_NOT_A:
