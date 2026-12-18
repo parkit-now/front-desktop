@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff, FolderOpen, Save } from 'lucide-react';
 import QRCode from 'qrcode';
 import { getInvoiceDocument } from '../../lib/api/arca';
@@ -30,6 +30,7 @@ import {
   INVOICE_STATE_BADGE,
   INVOICE_STATE_LABEL,
   invoicePdfFileName,
+  isLiveInvoice,
   isPartialInvoice,
   isUnbilled,
   isValidCuit,
@@ -53,6 +54,7 @@ import { saveEntryInlineField } from './entryInlineFields';
 import { ClientContact } from '../clients/ClientContact';
 import { saveInvoicePdf } from './saveInvoicePdf';
 import { refreshInvoiceHistory } from './invoiceHistory';
+import { VoidedInvoices, VoidInvoiceDialog } from './VoidInvoiceDialog';
 
 /**
  * Bloque «Factura» del diálogo de un movimiento del historial: el comprobante
@@ -133,10 +135,33 @@ export function InvoiceSection({
   const [selectedPaymentIds, setSelectedPaymentIds] = useState<string[] | null>(
     null,
   );
+  // La factura viva; las anuladas (nota de crédito) quedan de historial.
   const invoice = useLiveQuery(
-    () => localDb.invoices.where('entryId').equals(entry.id).first(),
+    () =>
+      localDb.invoices
+        .where('entryId')
+        .equals(entry.id)
+        .filter(isLiveInvoice)
+        .first(),
     [entry.id],
   );
+  const voidedRows = useLiveQuery(
+    () =>
+      localDb.invoices
+        .where('entryId')
+        .equals(entry.id)
+        .filter((item) => !isLiveInvoice(item))
+        .toArray(),
+    [entry.id],
+  );
+  const voidedInvoices = useMemo(
+    () =>
+      [...(voidedRows ?? [])].sort((a, b) =>
+        (b.voidedAt ?? '').localeCompare(a.voidedAt ?? ''),
+      ),
+    [voidedRows],
+  );
+  const [voidOpen, setVoidOpen] = useState(false);
   const config = useArcaEmitterState(tenantId, accessToken, isOnline);
   const accounts = config.accounts ?? [];
   const [accountChoice, setAccountChoice] = useState<string>();
@@ -810,6 +835,26 @@ export function InvoiceSection({
             {busy === 'pdf' ? 'Descargando…' : 'Descargar PDF'}
           </button>
         ) : null}
+        {state === 'issued' && invoice && actorRole === 'owner' ? (
+          // Excepcional: solo si ya se hizo la nota de crédito en ARCA.
+          <button
+            type="button"
+            className="ghost-button entry-invoice-void"
+            disabled={actionBusy}
+            onClick={() => {
+              if (!isOnline) {
+                showToast({
+                  message: 'Necesitás conexión para anular la factura.',
+                  kind: 'error',
+                });
+                return;
+              }
+              setVoidOpen(true);
+            }}
+          >
+            Anular con nota de crédito
+          </button>
+        ) : null}
         {state === 'issued' &&
         savedPdf &&
         savedPdf.invoiceId === invoice?.id &&
@@ -1060,6 +1105,16 @@ export function InvoiceSection({
         </div>
       ) : null}
 
+      <VoidedInvoices invoices={voidedInvoices} />
+      {invoice && state === 'issued' && actorRole === 'owner' ? (
+        <VoidInvoiceDialog
+          open={voidOpen}
+          tenantId={tenantId}
+          bearer={accessToken}
+          invoice={invoice}
+          onClose={() => setVoidOpen(false)}
+        />
+      ) : null}
       {confirmation.snapshot ? (
         <ConfirmDialog
           open

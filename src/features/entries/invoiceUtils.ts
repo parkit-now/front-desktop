@@ -568,3 +568,11 @@ export function invoicePdfFileName(input: {
       : null;
   return `${[number, input.cae, input.plate].filter(Boolean).join('_')}.pdf`;
 }
+
+/**
+ * La factura viva de una estadía: una anulada (por una nota de crédito hecha
+ * fuera de Parkit) queda de historial y no cuenta para nada más.
+ */
+export function isLiveInvoice(invoice: { status: string }): boolean {
+  return invoice.status !== 'voided';
+}

@@ -9858,3 +9858,51 @@ h2 {
     border-radius: 0;
   }
 }
+
+/* Anular una factura con nota de crédito (excepcional, solo el dueño). */
+.entry-invoice-void {
+  color: #b54708;
+}
+.void-invoice-dialog {
+  width: min(560px, calc(100vw - 32px));
+  gap: 14px;
+}
+.void-invoice-warning {
+  padding: 12px 14px;
+  border: 1px solid #fedf89;
+  border-radius: 12px;
+  background: #fffaeb;
+  color: #93370d;
+  font-size: 14px;
+}
+.void-invoice-warning p {
+  margin: 4px 0 0;
+}
+.voided-invoices {
+  margin-top: 14px;
+}
+.voided-invoices__title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.voided-invoices ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.voided-invoice {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.voided-invoice__voucher {
+  text-decoration: line-through;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
