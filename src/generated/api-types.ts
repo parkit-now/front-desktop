@@ -1489,6 +1489,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenantId}/desktop-camera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update the desktop camera config
+         * @description Saves the desktop camera configuration (`desktopCameraConfig`, without the password) of the entity. Nothing else of the profile can be changed here: the ticket template stays owner-only through `PATCH /tenants/:tenantId`.
+         *
+         *     Unlike `PATCH /tenants/:tenantId`, any member can call it, operators included: if the camera fails while the owner is away, the operator has to be able to fix it. The change is written to the audit trail.
+         */
+        patch: operations["entitiesUpdateDesktopCamera"];
+        trace?: never;
+    };
     "/tenants/{tenantId}/entries": {
         parameters: {
             query?: never;
@@ -7013,6 +7035,10 @@ export interface components {
             /** @description IP camera username. Password is intentionally not persisted. */
             username?: string;
         };
+        UpdateDesktopCameraDto: {
+            /** @description Desktop camera configuration, excluding the password (kept on the device). */
+            desktopCameraConfig: components["schemas"]["UpdateDesktopCameraConfigDto"];
+        };
         UpdateDriverVehicleDto: {
             /** @description Marca del catálogo (`GET /driver/vehicle-catalog`). No se acepta texto libre: una marca que no está da 400. */
             brand?: string | null;
@@ -7107,7 +7133,7 @@ export interface components {
              * @example 30123456789
              */
             cuit?: string;
-            /** @description Desktop camera configuration owned by this entity, excluding the password. */
+            /** @description Desktop camera configuration owned by this entity, excluding the password. Operators save it through `PATCH /tenants/:tenantId/desktop-camera`. */
             desktopCameraConfig?: components["schemas"]["UpdateDesktopCameraConfigDto"];
             /**
              * Format: email
@@ -11363,6 +11389,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientChangesDto"];
+                };
+            };
+        };
+    };
+    entitiesUpdateDesktopCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the entity (parking lot / tenant). */
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDesktopCameraDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityProfileDto"];
+                };
+            };
+            /** @description Invalid payload, or a field other than `desktopCameraConfig`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationProblemDetailsDto"];
+                };
+            };
+            /** @description Missing, malformed, or expired bearer token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
+                };
+            };
+            /** @description The caller is authenticated but is not a member of the `:tenantId` entity. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
+                };
+            };
+            /** @description No entity matches the given id (ENTITY_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
                 };
             };
         };

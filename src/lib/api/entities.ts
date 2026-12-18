@@ -61,7 +61,10 @@ export function updateEntityDesktopCameraConfig(
 ): Promise<EntityProfileSettingsDto> {
   return apiRequest<EntityProfileSettingsDto>({
     method: 'PATCH',
-    path: `/tenants/${tenantId}`,
+    // Endpoint propio y no el PATCH del perfil: el perfil es solo del dueño,
+    // y la cámara la tiene que poder arreglar el operador si falla con el
+    // dueño ausente. El backend no acepta otro campo en este body.
+    path: `/tenants/${tenantId}/desktop-camera`,
     bearer: accessToken,
     body: { desktopCameraConfig },
   });

@@ -488,10 +488,10 @@ export function SessionView({ session, sessionStale = false }: Props) {
   });
 
   useEffect(() => {
-    if (section !== 'camara' || !ratesManageAllowed) {
+    if (section !== 'camara') {
       setCameraSettingsOpen(false);
     }
-  }, [ratesManageAllowed, section]);
+  }, [section]);
 
   useEffect(() => {
     const cachedProfile = readCachedProfile(session.user.id);
@@ -1090,7 +1090,10 @@ export function SessionView({ session, sessionStale = false }: Props) {
                 cameraStatus={cameraStatus}
                 failedServices={failedServices}
               />
-              {section === 'camara' && ratesManageAllowed ? (
+              {/* Los ajustes de cámara son de cualquier miembro, operador
+                  incluido: si la cámara falla con el dueño de vacaciones, el
+                  operador la tiene que poder reconfigurar. */}
+              {section === 'camara' ? (
                 <button
                   type="button"
                   className={`workspace-header-action ${
