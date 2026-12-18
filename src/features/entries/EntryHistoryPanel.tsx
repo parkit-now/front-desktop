@@ -58,6 +58,7 @@ import {
   resolveInvoiceState,
   voucherLabel,
   type InvoiceState,
+  isLiveInvoice,
 } from './invoiceUtils';
 import { useArcaEmitter } from './useArcaEmitter';
 import { DetectionImageDialog } from '../camera/DetectionImageDialog';
@@ -760,7 +761,14 @@ export function EntryHistoryPanel({
   );
 
   const allInvoices = useLiveQuery(
-    () => localDb.invoices.where('tenantId').equals(tenantId).toArray(),
+    // Solo las vivas: una anulada (nota de crédito) no es la factura de la
+    // estadía.
+    () =>
+      localDb.invoices
+        .where('tenantId')
+        .equals(tenantId)
+        .filter(isLiveInvoice)
+        .toArray(),
     [tenantId],
   );
 

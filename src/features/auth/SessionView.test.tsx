@@ -243,6 +243,25 @@ describe('SessionView', () => {
     },
   );
 
+  it('deja al operador abrir los ajustes de cámara', async () => {
+    api.fetchMe.mockResolvedValue({
+      ...ME,
+      memberships: [{ ...ME.memberships[1], tenantId: 'centro' }],
+    });
+    await mount(<SessionView session={SESSION} />);
+    await waitForText('APEX Norte');
+    const cameraButton = [
+      ...document.querySelectorAll<HTMLElement>('.sidebar-nav button'),
+    ].find((button) => button.textContent?.trim().startsWith('Cámara'));
+    await click(cameraButton!);
+
+    const header = document.querySelector<HTMLElement>(
+      '.workspace-header-side',
+    )!;
+    await click('Ajustes', header);
+    expect(panel()).toBe('camera-settings');
+  });
+
   it('abre las pantallas de configuración', async () => {
     await mount(<SessionView session={SESSION} />);
     await waitForText('APEX Centro');

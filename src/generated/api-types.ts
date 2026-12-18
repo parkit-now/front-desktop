@@ -1489,6 +1489,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/{tenantId}/desktop-camera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update the desktop camera config
+         * @description Saves the desktop camera configuration (`desktopCameraConfig`, without the password) of the entity. Nothing else of the profile can be changed here: the ticket template stays owner-only through `PATCH /tenants/:tenantId`.
+         *
+         *     Unlike `PATCH /tenants/:tenantId`, any member can call it, operators included: if the camera fails while the owner is away, the operator has to be able to fix it. The change is written to the audit trail.
+         */
+        patch: operations["entitiesUpdateDesktopCamera"];
+        trace?: never;
+    };
     "/tenants/{tenantId}/entries": {
         parameters: {
             query?: never;
@@ -1694,6 +1716,26 @@ export interface paths {
         get: operations["InvoicesController_document"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/{tenantId}/invoices/{invoiceId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular una factura emitida (nota de crédito hecha fuera de Parkit)
+         * @description Solo el dueño. NO anula nada en ARCA: registra que ya se hizo la nota de crédito y libera la estadía para registrar o emitir la factura nueva. La factura queda `voided` con su número, la nota de crédito y el motivo, y se audita. Conflictos: CONFLICT (versión), INVOICE_NOT_VOIDABLE (no está emitida). 403 FORBIDDEN para operadores.
+         */
+        post: operations["InvoicesController_voidInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4847,6 +4889,8 @@ export interface components {
             cbteNro?: number | null;
             /** @description Código de ARCA: 1 = A, 6 = B, 11 = C. */
             cbteTipo?: number | null;
+            /** @description Nota de crédito (hecha en ARCA) que anuló la factura. */
+            creditNoteNumber?: string | null;
             emisorCuit?: string | null;
             emisorRazonSocial?: string | null;
             /** Format: uuid */
@@ -4877,6 +4921,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             version: number;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            /** Format: uuid */
+            voidedByUserId?: string | null;
+            voidReason?: string | null;
         };
         InvoicePreviewDto: {
             /** @description Importe vigente que se enviara a ARCA, en pesos. */
@@ -4899,7 +4948,7 @@ export interface components {
             paymentIntentId?: string;
         };
         /** @enum {string} */
-        InvoiceStatus: "not_required" | "pending" | "issuing" | "issued" | "error";
+        InvoiceStatus: "not_required" | "pending" | "issuing" | "issued" | "error" | "voided";
         InvoiceSummaryDto: {
             /** Format: uuid */
             arcaAccountId?: string | null;
@@ -6986,6 +7035,10 @@ export interface components {
             /** @description IP camera username. Password is intentionally not persisted. */
             username?: string;
         };
+        UpdateDesktopCameraDto: {
+            /** @description Desktop camera configuration, excluding the password (kept on the device). */
+            desktopCameraConfig: components["schemas"]["UpdateDesktopCameraConfigDto"];
+        };
         UpdateDriverVehicleDto: {
             /** @description Marca del catálogo (`GET /driver/vehicle-catalog`). No se acepta texto libre: una marca que no está da 400. */
             brand?: string | null;
@@ -7080,7 +7133,7 @@ export interface components {
              * @example 30123456789
              */
             cuit?: string;
-            /** @description Desktop camera configuration owned by this entity, excluding the password. */
+            /** @description Desktop camera configuration owned by this entity, excluding the password. Operators save it through `PATCH /tenants/:tenantId/desktop-camera`. */
             desktopCameraConfig?: components["schemas"]["UpdateDesktopCameraConfigDto"];
             /**
              * Format: email
@@ -7602,6 +7655,14 @@ export interface components {
             vehicleCount: number;
             /** @description Versión de la fila, para optimistic locking. Reenviala como `?expectedVersion=N` en PATCH y DELETE. */
             version: number;
+        };
+        VoidInvoiceDto: {
+            /** @description Número de la nota de crédito hecha en ARCA, p. ej. 0003-00000045. */
+            creditNoteNumber: string;
+            /** @description Versión de la factura que vio el dueño. */
+            expectedVersion: number;
+            /** @description Por qué se anula (queda en la factura y en la auditoría). */
+            reason: string;
         };
     };
     responses: never;
@@ -10988,7 +11049,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filter by a single action from the catalog (`<entity>.<verb>`). Validated against the catalog, so a typo fails loudly instead of silently returning nothing. */
-                action?: "application.created" | "application.updated" | "application.submitted" | "application.document_added" | "application.rejected" | "user.promoted_to_owner" | "entity.approved" | "entity.rejected" | "entity.profile_updated" | "payment_method.toggled" | "entry.corrected" | "entry.deleted" | "rate.prices_propagated" | "entry.undercharged" | "entry.reservation_unlinked" | "lpr_event.registered" | "lpr_event.dismissed" | "lpr_event.suppressed" | "lpr_event.archived" | "lpr_event.unarchived" | "lpr_event.image_purged" | "parking.created" | "parking.updated" | "parking.deleted" | "parking.restored" | "parking.purged" | "user.role_updated" | "user.deleted" | "membership.created" | "membership.updated" | "membership.deleted" | "mp_account.linked" | "mp_account.unlinked" | "mp_account.link_failed" | "arca_account.linked" | "arca_account.unlinked" | "arca_account.renewal_prepared" | "arca_account.certificate_renewed" | "arca_account.certificate_expired" | "invoice.cert_expired" | "mp_account.token_refreshed" | "mp_account.token_expired" | "payment_intent.cancel_mp_failed" | "payment_intent.refunded" | "reservation.accepted" | "reservation.rejected" | "reservation.cancelled" | "reservation.refund_retried" | "reservation.refund_confirmed" | "reservation.refund_failed" | "reservation.late_payment_refunded";
+                action?: "application.created" | "application.updated" | "application.submitted" | "application.document_added" | "application.rejected" | "user.promoted_to_owner" | "entity.approved" | "entity.rejected" | "entity.profile_updated" | "payment_method.toggled" | "entry.corrected" | "entry.deleted" | "rate.prices_propagated" | "entry.undercharged" | "entry.reservation_unlinked" | "lpr_event.registered" | "lpr_event.dismissed" | "lpr_event.suppressed" | "lpr_event.archived" | "lpr_event.unarchived" | "lpr_event.image_purged" | "parking.created" | "parking.updated" | "parking.deleted" | "parking.restored" | "parking.purged" | "user.role_updated" | "user.deleted" | "membership.created" | "membership.updated" | "membership.deleted" | "mp_account.linked" | "mp_account.unlinked" | "mp_account.link_failed" | "arca_account.linked" | "arca_account.unlinked" | "arca_account.renewal_prepared" | "arca_account.certificate_renewed" | "arca_account.certificate_expired" | "invoice.cert_expired" | "invoice.voided" | "mp_account.token_refreshed" | "mp_account.token_expired" | "payment_intent.cancel_mp_failed" | "payment_intent.refunded" | "reservation.accepted" | "reservation.rejected" | "reservation.cancelled" | "reservation.refund_retried" | "reservation.refund_confirmed" | "reservation.refund_failed" | "reservation.late_payment_refunded";
                 /** @description Only events at or after this instant. ISO-8601 **with an explicit offset** (e.g. `-03:00`), matching the metrics endpoints. */
                 from?: string;
                 /** @description 1-based page number. */
@@ -11328,6 +11389,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientChangesDto"];
+                };
+            };
+        };
+    };
+    entitiesUpdateDesktopCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the entity (parking lot / tenant). */
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDesktopCameraDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityProfileDto"];
+                };
+            };
+            /** @description Invalid payload, or a field other than `desktopCameraConfig`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationProblemDetailsDto"];
+                };
+            };
+            /** @description Missing, malformed, or expired bearer token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
+                };
+            };
+            /** @description The caller is authenticated but is not a member of the `:tenantId` entity. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
+                };
+            };
+            /** @description No entity matches the given id (ENTITY_NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetailsDto"];
                 };
             };
         };
@@ -11698,6 +11821,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDocumentDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_voidInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                /** @description Parking lot tenant ID */
+                tenantId: unknown;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDto"];
                 };
             };
         };

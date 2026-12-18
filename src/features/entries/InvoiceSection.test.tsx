@@ -19,7 +19,10 @@ const mock = vi.hoisted(() => ({
     cbteNro: 9,
     cae: '86406602350114',
     receptorDocTipo: 99,
+    version: 3,
   },
+  voided: [] as Record<string, unknown>[],
+  voidInvoice: vi.fn(),
   document: vi.fn(),
   render: vi.fn(),
   save: vi.fn(),
@@ -40,7 +43,21 @@ vi.mock('dexie-react-hooks', () => ({
 vi.mock('../../lib/db/localDb', () => ({
   localDb: {
     invoices: {
-      where: () => ({ equals: () => ({ first: () => mock.invoice }) }),
+      where: () => ({
+        equals: () => {
+          const rows = () => [mock.invoice, ...mock.voided];
+          return {
+            first: () => mock.invoice,
+            filter: (keep: (row: { status: string }) => boolean) => ({
+              first: () =>
+                rows().filter((row) => keep(row as { status: string }))[0],
+              toArray: () =>
+                rows().filter((row) => keep(row as { status: string })),
+            }),
+          };
+        },
+      }),
+      put: vi.fn(),
       update: mock.invoiceUpdate,
     },
     entries: { get: () => undefined, update: mock.entryUpdate },
@@ -72,7 +89,10 @@ vi.mock('../../lib/db/localDb', () => ({
     clients: { where: () => ({ equals: () => ({ toArray: () => [] }) }) },
   },
 }));
-vi.mock('../../lib/api/arca', () => ({ getInvoiceDocument: mock.document }));
+vi.mock('../../lib/api/arca', () => ({
+  getInvoiceDocument: mock.document,
+  voidInvoice: mock.voidInvoice,
+}));
 vi.mock('../../lib/api/entries', () => ({ correctEntry: mock.correct }));
 vi.mock('../../lib/sync/SyncService', () => ({
   syncService: {
@@ -171,6 +191,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mock.invoice.id = 'invoice-1';
   mock.invoice.status = 'issued';
+  mock.voided = [];
   mock.document.mockResolvedValue({ qrUrl: 'https://example.test/qr' });
   mock.qr.mockResolvedValue('data:image/png;base64,qr');
   mock.render.mockResolvedValue({ ok: true, data: new Uint8Array([1, 2]) });
@@ -571,5 +592,86 @@ describe('factura externa con ARCA', () => {
       errorCode: null,
       errorMessage: null,
     });
+  });
+});
+
+describe('anular una factura emitida con nota de crédito', () => {
+  const button = (label: string) =>
+    Array.from(document.querySelectorAll('button')).find(
+      (item) => item.textContent === label,
+    );
+  async function type(id: string, value: string) {
+    const input = document.getElementById(id) as HTMLInputElement;
+    await update(() => {
+      Reflect.set(HTMLInputElement.prototype, 'value', value, input);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  it('el operador no ve la opción', async () => {
+    await render(true, entry, null, 'operator');
+    expect(button('Anular con nota de crédito')).toBeUndefined();
+  });
+
+  it('sin conexión avisa y no abre el diálogo', async () => {
+    await render(false);
+    await update(() => button('Anular con nota de crédito')!.click());
+    expect(mock.toast).toHaveBeenCalledWith({
+      message: 'Necesitás conexión para anular la factura.',
+      kind: 'error',
+    });
+    expect(document.getElementById('void-invoice-credit-note')).toBeNull();
+  });
+
+  it('el dueño anula recién con la NC, el motivo y el número tipeado', async () => {
+    mock.voidInvoice.mockResolvedValue({ ...mock.invoice, status: 'voided' });
+    await render();
+    await update(() => button('Anular con nota de crédito')!.click());
+    expect(document.body.textContent).toContain(
+      'Esto no anula la factura en ARCA.',
+    );
+    const confirm = () => button('Anular factura')!;
+    expect(confirm().disabled).toBe(true);
+
+    await type('void-invoice-credit-note', '0007-00000045');
+    await type('void-invoice-reason', 'Monto equivocado');
+    await type('void-invoice-confirm', '0007-00000008');
+    expect(confirm().disabled).toBe(true);
+    await type('void-invoice-confirm', '0007-00000009');
+    expect(confirm().disabled).toBe(false);
+
+    await update(() => confirm().click());
+    expect(mock.voidInvoice).toHaveBeenCalledWith({
+      tenantId: 'tenant',
+      invoiceId: 'invoice-1',
+      bearer: 'token',
+      reason: 'Monto equivocado',
+      creditNoteNumber: '0007-00000045',
+      expectedVersion: 3,
+    });
+  });
+
+  it('usa la factura viva y muestra las anuladas tachadas', async () => {
+    mock.voided = [
+      {
+        id: 'old',
+        status: 'voided',
+        cbteTipo: 11,
+        ptoVta: 7,
+        cbteNro: 8,
+        impTotal: 143000,
+        creditNoteNumber: '0007-00000045',
+        voidReason: 'Monto equivocado',
+        voidedAt: '2026-10-08T12:00:00Z',
+      },
+    ];
+    await render();
+    const voided = container.querySelector('.voided-invoices')!;
+    expect(voided.textContent).toContain('Facturas anuladas');
+    expect(voided.textContent).toContain('0007-00000008');
+    expect(voided.textContent).toContain('Nota de crédito 0007-00000045');
+    expect(voided.textContent).toContain('Monto equivocado');
+    // El comprobante vigente es el vivo, no el anulado.
+    expect(container.textContent).toContain('0007-00000009');
   });
 });

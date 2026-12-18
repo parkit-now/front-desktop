@@ -31,6 +31,7 @@ import { useOpenQrCharge } from './useOpenQrCharge';
 import { formatArgentinaDateTime } from '../../lib/format/argentina';
 import { useToast } from '../../lib/notifications/ToastProvider';
 import { translateApiError } from '../../lib/api/translate';
+import { isLiveInvoice } from './invoiceUtils';
 
 interface Props {
   tenantId: string;
@@ -141,7 +142,14 @@ export function ActiveVehiclesDialog({
   );
 
   const allInvoices = useLiveQuery(
-    () => localDb.invoices.where('tenantId').equals(tenantId).toArray(),
+    // Solo las vivas: una anulada (nota de crédito) no es la factura de la
+    // estadía.
+    () =>
+      localDb.invoices
+        .where('tenantId')
+        .equals(tenantId)
+        .filter(isLiveInvoice)
+        .toArray(),
     [tenantId],
   );
   const pendingOps = useLiveQuery(

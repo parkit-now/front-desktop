@@ -82,6 +82,7 @@ import {
   writeTicketTemplateSettings,
 } from '../../lib/print/ticketTemplate';
 import { useToast } from '../../lib/notifications/ToastProvider';
+import { InvoiceFolderCard } from './InvoiceFolderCard';
 import { AppSelect } from '../../lib/ui/AppSelect';
 
 interface Props {
@@ -1082,6 +1083,8 @@ export function PrinterSettingsPanel({
             />
           </div>
         </section>
+
+        <InvoiceFolderCard />
       </div>
 
       <section

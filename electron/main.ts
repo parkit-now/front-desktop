@@ -14,6 +14,11 @@ import { ServiceManager, type ServiceConfig } from './services.js';
 import { resolveServiceRuntime, type ServiceName } from './serviceRuntime.js';
 import { destroyPdfWindows, renderPdfFromHtml } from './pdf.js';
 import { rememberSavedFile, showSavedFileInFolder } from './savedFiles.js';
+import {
+  readInvoiceFolder,
+  rememberInvoiceFolder,
+  resetInvoiceFolder,
+} from './invoiceFolder.js';
 import { destroyPrintWindows, listPrinters, printTicketHtml } from './print.js';
 import {
   cameraServiceEnv,
@@ -483,6 +488,10 @@ if (!gotTheLock) {
     // «Guardar como…» para archivos que arma el renderer (el PDF de una
     // factura). El renderer sólo propone el NOMBRE: la carpeta la elige la
     // persona en el diálogo, y `basename` descarta cualquier ruta que venga.
+    //
+    // El diálogo abre en la carpeta de facturas de este usuario del sistema
+    // (`invoiceFolder.ts`), y la carpeta donde terminó guardando pasa a ser
+    // la próxima propuesta.
     ipcMain.handle(
       'file:saveAs',
       async (
@@ -494,7 +503,7 @@ if (!gotTheLock) {
       > => {
         const defaultName = path.basename(payload.defaultName) || 'archivo';
         const options = {
-          defaultPath: path.join(app.getPath('downloads'), defaultName),
+          defaultPath: path.join((await readInvoiceFolder()).path, defaultName),
           filters: defaultName.toLowerCase().endsWith('.pdf')
             ? [{ name: 'PDF', extensions: ['pdf'] }]
             : [],
@@ -511,6 +520,7 @@ if (!gotTheLock) {
             Buffer.from(payload.data),
           );
           rememberSavedFile(result.filePath);
+          rememberInvoiceFolder(path.dirname(result.filePath));
           return { ok: true, path: result.filePath };
         } catch (error) {
           return {
@@ -521,6 +531,30 @@ if (!gotTheLock) {
         }
       },
     );
+
+    // Configuración de la carpeta de facturas. Ninguno recibe argumentos: la
+    // única forma de fijar una ruta es elegirla en el diálogo nativo.
+    ipcMain.handle('invoiceFolder:get', () => readInvoiceFolder());
+    ipcMain.handle('invoiceFolder:pick', async () => {
+      const current = await readInvoiceFolder();
+      const options = {
+        defaultPath: current.path,
+        properties: ['openDirectory', 'createDirectory'] as Array<
+          'openDirectory' | 'createDirectory'
+        >,
+      };
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      const picked = result.filePaths[0];
+      if (result.canceled || !picked) return current;
+      rememberInvoiceFolder(picked);
+      return readInvoiceFolder();
+    });
+    ipcMain.handle('invoiceFolder:reset', () => {
+      resetInvoiceFolder();
+      return readInvoiceFolder();
+    });
 
     ipcMain.handle('file:showInFolder', (_event, filePath: unknown) =>
       showSavedFileInFolder(filePath),
