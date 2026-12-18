@@ -25,6 +25,13 @@ declare global {
     | { ok: true; path: string }
     | { ok: false; reason: 'canceled' | 'write-failed'; detail?: string };
 
+  /** Carpeta de facturas de este usuario del sistema (`electron/invoiceFolder.ts`). */
+  interface DesktopInvoiceFolder {
+    path: string;
+    /** `true` cuando se usa Descargas porque no hay otra (o ya no existe). */
+    isDefault: boolean;
+  }
+
   type DesktopRenderPdfResult =
     | { ok: true; data: Uint8Array }
     | {
@@ -158,6 +165,12 @@ declare global {
         data: Uint8Array;
       }) => Promise<DesktopSaveFileResult>;
       showSavedFileInFolder: (filePath: string) => Promise<{ ok: boolean }>;
+      /** Carpeta donde se proponen guardar las facturas en este equipo. */
+      getInvoiceFolder: () => Promise<DesktopInvoiceFolder>;
+      /** Abre el selector nativo; si cancela, devuelve la actual. */
+      pickInvoiceFolder: () => Promise<DesktopInvoiceFolder>;
+      /** Vuelve a Descargas. */
+      resetInvoiceFolder: () => Promise<DesktopInvoiceFolder>;
       getCameraServiceStatus: () => Promise<DesktopCameraServiceStatus>;
       startCameraService: () => Promise<DesktopCameraServiceStatus>;
       restartCameraService: () => Promise<DesktopCameraServiceStatus>;

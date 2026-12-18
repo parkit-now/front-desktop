@@ -3651,6 +3651,15 @@ h2 {
   min-width: 0;
 }
 
+/* Las rutas de Windows son largas y sin espacios: sin `anywhere` desbordan la
+   tarjeta en vez de partirse. */
+.invoice-folder-path {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .printer-panel-hint {
   margin: 2px 0 0;
   font-size: 12px;

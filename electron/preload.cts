@@ -107,6 +107,16 @@ contextBridge.exposeInMainWorld('parkitDesktop', {
   showSavedFileInFolder: (filePath: string): Promise<{ ok: boolean }> =>
     ipcRenderer.invoke('file:showInFolder', filePath),
 
+  // Carpeta donde se proponen guardar las facturas, por usuario del sistema.
+  // Sin argumentos a propósito: el renderer no puede fijar una ruta, sólo
+  // pedir el selector nativo o volver al default.
+  getInvoiceFolder: (): Promise<{ path: string; isDefault: boolean }> =>
+    ipcRenderer.invoke('invoiceFolder:get'),
+  pickInvoiceFolder: (): Promise<{ path: string; isDefault: boolean }> =>
+    ipcRenderer.invoke('invoiceFolder:pick'),
+  resetInvoiceFolder: (): Promise<{ path: string; isDefault: boolean }> =>
+    ipcRenderer.invoke('invoiceFolder:reset'),
+
   // ── Cámara ────────────────────────────────────────────────────────────────
   //
   // La contraseña es de una sola vía: se puede mandar, nunca se puede leer.
