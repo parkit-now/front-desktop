@@ -1,3 +1,17 @@
+# [1.33.0](https://github.com/parkit-now/front-desktop/compare/v1.32.0...v1.33.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **facturas:** mostrar la carpeta de facturas debajo de la vista previa ([b524075](https://github.com/parkit-now/front-desktop/commit/b52407579acf6e4d2679c85af86680fe1f6c3d29))
+
+
+### Features
+
+* **camara:** habilitar los ajustes de cámara para el operador ([c6c5168](https://github.com/parkit-now/front-desktop/commit/c6c5168edb255c763c0108f79159abd7e67b8e77))
+* **facturacion:** anular una factura emitida con nota de crédito ([9c430a0](https://github.com/parkit-now/front-desktop/commit/9c430a0825c2aeaacd2bcf458c75e1ba2441cb64))
+* **facturas:** elegir en qué carpeta se guardan los PDF de las facturas ([2c21ee4](https://github.com/parkit-now/front-desktop/commit/2c21ee40621ef0f6ffc60f7aa3be2cccd68116c9))
+
 # [1.32.0](https://github.com/parkit-now/front-desktop/compare/v1.31.0...v1.32.0) (2026-12-17)
 
 
