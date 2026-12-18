@@ -1037,8 +1037,6 @@ export function PrinterSettingsPanel({
           </div>
         </section>
 
-        <InvoiceFolderCard />
-
         <section className="dashboard-card printer-preview-card">
           <div className="printer-panel-title-row">
             <h2>Vista previa</h2>
@@ -1085,6 +1083,8 @@ export function PrinterSettingsPanel({
             />
           </div>
         </section>
+
+        <InvoiceFolderCard />
       </div>
 
       <section
