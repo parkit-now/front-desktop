@@ -1,3 +1,10 @@
+## [1.33.1](https://github.com/parkit-now/front-desktop/compare/v1.33.0...v1.33.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **facturacion:** no pasar a consumidor final un CUIT que ARCA no encuentra ([2a321c8](https://github.com/parkit-now/front-desktop/commit/2a321c85a71c4a2b51295c34681a00aac43338f9))
+
 # [1.33.0](https://github.com/parkit-now/front-desktop/compare/v1.32.0...v1.33.0) (2026-12-18)
 
 
