@@ -176,13 +176,6 @@ export function InvoiceReceiverChooser({
       {receiver.source === 'mercadopago' && receiver.choice === 'cuit' ? (
         <p className="exit-field-hint">Mercado Pago</p>
       ) : null}
-      {receiver.choice === 'cuit' &&
-      receiver.ready &&
-      receiver.cuitToSend === undefined ? (
-        <p className="exit-field-hint is-warning" role="status">
-          Para continuar, corregí el CUIT o elegí Consumidor Final.
-        </p>
-      ) : null}
       {receiver.choice === 'cuit' ? (
         <>
           <input
