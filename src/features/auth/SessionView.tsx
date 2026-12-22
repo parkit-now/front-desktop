@@ -1200,7 +1200,6 @@ export function SessionView({ session, sessionStale = false }: Props) {
               <CameraPanel
                 tenantId={activeTenantId}
                 accessToken={session.access_token}
-                canConfigure={ratesManageAllowed}
                 failedServices={failedServices}
                 settingsOpen={cameraSettingsOpen}
                 onSettingsOpenChange={setCameraSettingsOpen}
