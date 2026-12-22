@@ -9,8 +9,6 @@ import { MjpegImage } from './MjpegImage';
 type Props = {
   tenantId?: string | null;
   accessToken?: string | null;
-  /** Dueño/admin: ve el engranaje que abre la configuración de la cámara. */
-  canConfigure?: boolean;
   failedServices?: readonly DesktopServiceName[];
   settingsOpen?: boolean;
   onSettingsOpenChange?: (open: boolean) => void;
@@ -19,12 +17,13 @@ type Props = {
 export function CameraPanel({
   tenantId = null,
   accessToken = null,
-  canConfigure = false,
   failedServices = [],
   settingsOpen = false,
 }: Props) {
-  // Perder el permiso (cambio de estacionamiento) cierra la sub-vista.
-  const showSettings = settingsOpen && canConfigure;
+  // Los ajustes son de cualquier miembro, operador incluido: si la cámara
+  // falla con el dueño de vacaciones, el operador la tiene que poder
+  // reconfigurar. Quién abre la sub-vista lo decide el botón de SessionView.
+  const showSettings = settingsOpen;
 
   const status = useCameraStatus();
   const [streamKey, setStreamKey] = useState(() => Date.now());
