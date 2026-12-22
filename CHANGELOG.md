@@ -1,3 +1,10 @@
+## [1.33.2](https://github.com/parkit-now/front-desktop/compare/v1.33.1...v1.33.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **camara:** mostrar los ajustes de cámara al operador ([68fa3bf](https://github.com/parkit-now/front-desktop/commit/68fa3bfcf4915fb46963c8d001a1c1972663db04))
+
 ## [1.33.1](https://github.com/parkit-now/front-desktop/compare/v1.33.0...v1.33.1) (2026-12-18)
 
 

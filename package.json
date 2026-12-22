@@ -1,6 +1,6 @@
 {
   "name": "@parkit-now/front-desktop",
-  "version": "1.33.1",
+  "version": "1.33.2",
   "private": true,
   "description": "Parkit desktop app",
   "type": "module",
